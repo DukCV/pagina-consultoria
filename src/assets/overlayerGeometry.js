@@ -18,6 +18,21 @@ export const BRAND_COLORS = {
   espresso: '#483D3B',
 }
 
+/** Versión clara del logotipo para fondos carbón: solo cambian los dos tonos que se perderían en ellos. */
+export const LOGO_LIGHT_TONE = {
+  indigo: '#7478C2',
+  wordmark: '#FFFFFF',
+}
+
+/** Mezcla dos colores hexadecimales `#RRGGBB` (0 → `from`, 1 → `to`). */
+export function mixTone(from, to, amount) {
+  const channel = (hex, index) => parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16)
+  const mixed = [0, 1, 2].map((index) =>
+    Math.round(channel(from, index) + (channel(to, index) - channel(from, index)) * amount),
+  )
+  return `rgb(${mixed.join(', ')})`
+}
+
 /**
  * Genera el trazado SVG exacto de un rombo isométrico con chaflán circular tangente R.
  * @param {number} W Semiancho agudo (sin redondear)

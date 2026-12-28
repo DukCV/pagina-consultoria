@@ -2,6 +2,7 @@ import { forwardRef, useId } from 'react'
 import {
   BRAND_COLORS,
   LIME_PRISM_PATH,
+  LOGO_LIGHT_TONE,
   LOCKUP_VIEWBOX_BOUNDS,
   RING_COMPOUND_PATH,
   RING_METRICS,
@@ -10,7 +11,7 @@ import {
 } from '../assets/overlayerGeometry'
 
 /**
- * Logotipo oficial reutilizable de Overlayer para el header principal.
+ * Logotipo oficial de Overlayer para el header principal, en su versión clara para fondos carbón.
  * Comparte exactamente la misma geometría CAD que el rig de bienvenida para garantizar
  * una continuidad sub-píxel sin saltos ni parpadeos al finalizar la transición.
  */
@@ -73,7 +74,7 @@ const OverlayerBrandLogo = forwardRef(function OverlayerBrandLogo(
           <path
             d={RING_COMPOUND_PATH}
             transform={`translate(0, ${RING_METRICS.upperRestY})`}
-            fill={BRAND_COLORS.indigo}
+            fill={LOGO_LIGHT_TONE.indigo}
             fillRule="evenodd"
           />
           <g clipPath={`url(#${upperClipId})`}>
@@ -96,7 +97,7 @@ const OverlayerBrandLogo = forwardRef(function OverlayerBrandLogo(
           <path
             key={glyph.id}
             d={glyph.d}
-            fill={BRAND_COLORS.espresso}
+            fill={LOGO_LIGHT_TONE.wordmark}
             fillRule="evenodd"
           />
         ))}

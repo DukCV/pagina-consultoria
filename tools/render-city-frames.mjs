@@ -54,9 +54,14 @@ for (const [variant, { aspect, axis, widths }] of Object.entries(VARIANTS)) {
         const canvas = document.createElement('canvas')
         canvas.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px`
         document.body.appendChild(canvas)
-        const stage = createWebGLPbrStage(canvas, scene.asset, { preset: 'scene', preserveDrawingBuffer: true })
+        const stage = createWebGLPbrStage(canvas, scene.asset, {
+          preset: 'scene',
+          lighting: 'architectural',
+          preserveDrawingBuffer: true,
+          ...scene.stageOptions,
+        })
         while (!stage.pollReady()) await new Promise((resolve) => requestAnimationFrame(resolve))
-        const runtime = createCityRuntime({ stage, scene })
+        const runtime = createCityRuntime({ stage })
 
         const out = []
         for (let step = 0; step < steps; step += 1) {

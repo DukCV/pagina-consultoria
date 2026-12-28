@@ -1,11 +1,12 @@
-import { DISTRICT_COUNT, DISTRICT_STEP, polar } from './cityRig.js'
+import { DISTRICT_STEP, polar, stopIndex } from './cityRig.js'
 
 /**
- * Cámara orbital de la ciudad (pura). El progreso `p` va de 0 a 4 (una parada por distrito): el ángulo de
- * la cámara crece de forma lineal con `p` (cada paso es un arco de 72° alrededor del logotipo, siempre en
- * el mismo sentido) y el resto de parámetros —radio, altura, punto al que mira— se interpolan entre
+ * Cámara orbital de la ciudad (pura). El progreso `p` es la posición de la plataforma: una parada por
+ * distrito y cinco por vuelta (es cíclico: 5 equivale a 0 y −1 a 4). El ángulo crece de forma lineal con `p`
+ * (cada paso es un arco de 72°). Como el fondo es fijo y la luz acompaña a la cámara (`cityLight.js`), en
+ * pantalla se lee como una maqueta que gira sobre su eje. El resto de parámetros —radio, altura, punto al que mira— se interpolan entre
  * paradas con una curva suave. A mitad de cada tramo la cámara asciende y se aleja un poco («vuelo») para
- * que el recorrido tenga relieve sin marear. Quien llama suaviza `p` con `cityMotion.js`.
+ * que el recorrido tenga relieve sin marear. Quien llama suaviza `p` con `scene3d/travelMotion.js`.
  *
  * La cámara se coloca sobre el eje del distrito, por fuera de la ciudad, mirando hacia el centro: el
  * distrito protagonista queda en primer plano y el logotipo en el centro de la imagen.
@@ -20,7 +21,7 @@ export const FAR = 90
 export const REFERENCE_ASPECT = 1.45
 export const MAX_POINTER_YAW_DEG = 2.2
 export const MAX_POINTER_PITCH_DEG = 1.2
-const FLIGHT = { radius: 1.6, height: 2.4 }
+const FLIGHT = { radius: 0.7, height: 0.6 }
 
 /** Encuadre de cada parada: `radius`/`height` de la cámara, `pull` (cuánto se adelanta el punto de mira hacia el distrito) y `lookY`. */
 export const STOPS = [
@@ -31,7 +32,6 @@ export const STOPS = [
   { radius: 28, height: 13.7, pull: 3.4, lookY: 0.9 },
 ]
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 export const smoothstep01 = (t) => t * t * (3 - 2 * t)
 const lerp = (a, b, t) => a + (b - a) * t
 
@@ -39,16 +39,15 @@ const lerp = (a, b, t) => a + (b - a) * t
 export const cameraAngle = (p) => p * DISTRICT_STEP
 
 /**
- * Cámara para el progreso `p` (0‥4, con decimales durante el viaje).
+ * Cámara para el progreso `p` (con decimales durante el viaje).
  * @returns {{ eye: number[], target: number[], fovDeg: number }}
  */
 export function cameraFor(p, { aspect = REFERENCE_ASPECT, pointer = { x: 0, y: 0 }, axisScreenX = 0.5 } = {}) {
-  const progress = clamp(p, 0, DISTRICT_COUNT - 1)
-  const index = Math.min(DISTRICT_COUNT - 2, Math.floor(progress))
-  const frac = progress - index
+  const index = Math.floor(p)
+  const frac = p - index
   const k = smoothstep01(frac)
-  const from = STOPS[index]
-  const to = STOPS[index + 1]
+  const from = STOPS[stopIndex(index)]
+  const to = STOPS[stopIndex(index + 1)]
   // Campana con pendiente cero en las dos paradas: el vuelo no altera la llegada
   const flight = Math.sin(Math.PI * frac) ** 2
 
@@ -58,7 +57,7 @@ export function cameraFor(p, { aspect = REFERENCE_ASPECT, pointer = { x: 0, y: 0
   const pull = lerp(from.pull, to.pull, k)
   const lookY = lerp(from.lookY, to.lookY, k)
 
-  const angle = cameraAngle(progress)
+  const angle = cameraAngle(p)
   const [tx, tz] = polar(angle, pull)
 
   // El cursor inclina el punto de vista unos grados alrededor del punto de mira

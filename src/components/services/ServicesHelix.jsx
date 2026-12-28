@@ -26,7 +26,7 @@ const PENDING_STEP_MS = 1400
  * Recorrido por los seis servicios sobre una doble hélice 3D. Este componente solo une las piezas:
  *  - useHelixController: scroll → progreso suavizado → `rendererRef.current.update()` en cada fotograma.
  *  - useHelixRenderer:   escena WebGL (o fotogramas 2D de respaldo) y su ciclo de vida.
- *  - ServiceCard / HelixNav / HelixLabels: texto, navegación y etiquetas en el DOM, accesibles y nítidos.
+ *  - ServiceCard / HelixNav / HelixLabels: texto, navegación y zonas activas en el DOM, accesibles y nítidos.
  * React solo conoce el servicio activo; todo lo continuo ocurre fuera del ciclo de render.
  */
 export default function ServicesHelix({ mode, prefersReducedMotion }) {
@@ -40,6 +40,7 @@ export default function ServicesHelix({ mode, prefersReducedMotion }) {
   const rendererRef = useRef(null)
   const labelRefs = useRef([])
   const layerRefs = useRef([])
+  const highlightRef = useRef(null) // servicio secundario señalado con el cursor
   const swipeStartRef = useRef(null)
 
   const [activeIndex, setActiveIndex] = useState(0)
@@ -93,16 +94,17 @@ export default function ServicesHelix({ mode, prefersReducedMotion }) {
     rendererRef,
     labelRefs,
     layerRefs,
+    highlightRef,
     isEnabled: isNear,
     onRendererChange: repaint,
   })
 
-  // En reposo se anticipa la descarga de los dos modelos (comparten caché con el hero) para que el 3D
+  // En reposo se anticipa la descarga del Quest 3 (comparte caché con el hero) para que el 3D
   // esté listo en cuanto el usuario baje
   const canPrefetch = settings.models3d && capabilities?.network?.tier === 'fast'
   useEffect(() => {
     if (!canPrefetch) return undefined
-    const run = () => [MODEL_ASSETS.quest3, MODEL_ASSETS.aiCharacter].forEach((model) => prefetchGlbAsset(model.glbUrl))
+    const run = () => prefetchGlbAsset(MODEL_ASSETS.quest3.glbUrl)
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(run, { timeout: 4000 })
       return () => window.cancelIdleCallback(id)
@@ -143,10 +145,19 @@ export default function ServicesHelix({ mode, prefersReducedMotion }) {
     stepBy(dx < 0 ? 1 : -1)
   }
 
+  const handleHighlight = useCallback(
+    (index) => {
+      highlightRef.current = index
+      repaint()
+    },
+    [repaint],
+  )
+
   const announced = SERVICES[announcedIndex]
   const announcement = hasMoved ? `Servicio ${announced.index} de ${SERVICES.length}: ${announced.title}.` : ''
   // Con el 3D listo se conserva solo el fotograma activo (oculto): sirve de base al fundido y de respaldo inmediato
-  const mountedSteps = renderMode === 'ready-3d' ? [activeIndex] : framesToMount(activeIndex)
+  // En un salto largo, el fotograma de partida sigue montado hasta que se ha fundido
+  const mountedSteps = renderMode === 'ready-3d' ? [activeIndex] : [...new Set([...framesToMount(activeIndex), announcedIndex])]
 
   return (
     <div ref={trackRef} className="ov-svc-track">
@@ -166,7 +177,7 @@ export default function ServicesHelix({ mode, prefersReducedMotion }) {
         <div className="ov-svc-ui">
           <div className="ov-svc-ui__inner">
             <ServicesIntro />
-            <ServiceCard service={SERVICES[activeIndex]} />
+            <ServiceCard service={SERVICES[activeIndex]} isAnimated={!prefersReducedMotion} />
             <div className="ov-svc-controls">
               <p className="ov-svc-hint" data-hidden={mode !== 'scroll' || hasMoved ? 'true' : 'false'}>
                 <span aria-hidden="true" className="ov-svc-hint__rail" />
@@ -175,7 +186,7 @@ export default function ServicesHelix({ mode, prefersReducedMotion }) {
               <HelixNav services={SERVICES} activeIndex={activeIndex} onSelect={goToStep} onStep={stepBy} />
             </div>
           </div>
-          <HelixLabels services={SERVICES} activeIndex={activeIndex} labelRefs={labelRefs} onSelect={goToStep} />
+          <HelixLabels services={SERVICES} activeIndex={activeIndex} labelRefs={labelRefs} onSelect={goToStep} onHighlight={handleHighlight} />
         </div>
 
         <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">

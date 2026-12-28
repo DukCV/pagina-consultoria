@@ -71,6 +71,18 @@ export function onFaces(brush, faces, area, draw) {
   for (const face of faces) onFace(brush, face, area, (span) => draw(span, face))
 }
 
+// Una de cada cinco ventanas, más o menos, está encendida: sobre todo cálidas y alguna menta
+const LIT_WINDOWS = { modulo: 23, warmBelow: 4, mintBelow: 5 }
+const LIT_LAYERS = new Set(['glass', 'glassDark'])
+
+/** Capa de una ventana concreta. El reparto es fijo (no aleatorio) para que la ciudad sea siempre la misma. */
+function windowLayer(layer, seed) {
+  if (!LIT_LAYERS.has(layer)) return layer
+  const slot = seed % LIT_WINDOWS.modulo
+  if (slot < LIT_WINDOWS.warmBelow) return 'glassWarm'
+  return slot < LIT_WINDOWS.mintBelow ? 'glassMint' : layer
+}
+
 /**
  * Ventanas de una fachada: `floors` plantas de `floorHeight`; en detalle completo una ventana por columna,
  * en el reducido una banda continua por planta. Se dibuja en el plano de la fachada (ver `onFace`).
@@ -79,6 +91,7 @@ export function windowGrid(brush, { width, y = 0, floors, floorHeight, cols, lay
   const inner = width - margin * 2
   const pitch = inner / cols
   const paneHeight = floorHeight * 0.52
+  const facadeSeed = Math.round(width * 137 + y * 211) + cols * 5
   for (let floor = 0; floor < floors; floor += 1) {
     const base = y + floor * floorHeight + (floorHeight - paneHeight) / 2
     if (brush.detail < 1) {
@@ -86,7 +99,7 @@ export function windowGrid(brush, { width, y = 0, floors, floorHeight, cols, lay
       continue
     }
     for (let col = 0; col < cols; col += 1) {
-      pane(brush, layer, [-inner / 2 + pitch * (col + 0.5), base, SKIN], [pitch * fill, paneHeight])
+      pane(brush, windowLayer(layer, facadeSeed + floor * 31 + col * 53), [-inner / 2 + pitch * (col + 0.5), base, SKIN], [pitch * fill, paneHeight])
     }
   }
 }

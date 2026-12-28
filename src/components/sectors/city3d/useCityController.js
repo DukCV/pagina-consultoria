@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { createMotion } from './cityMotion.js'
+import { createMotion } from '../../scene3d/travelMotion.js'
+import { wrapStep } from './cityRig.js'
 
 const POINTER_SMOOTHING_MS = 220
 const POINTER_EPSILON = 0.002
 
 /**
- * Controlador de la ciudad. Lleva el progreso de la cámara (0‥4) hasta la diapositiva elegida con un
- * viaje suave (`cityMotion`) y suaviza el paralaje del cursor, todo en un único bucle rAF que solo corre
+ * Controlador de la ciudad. Lleva la plataforma (progreso cíclico, cinco pasos por vuelta) hasta la diapositiva elegida con un
+ * viaje suave (`travelMotion`) y suaviza el paralaje del cursor, todo en un único bucle rAF que solo corre
  * mientras hay algo que mover. En cada fotograma llama a `rendererRef.current.update(progreso, puntero)`
  * (WebGL o fotogramas 2D). React solo participa cuando cambia la diapositiva elegida.
  *
@@ -66,7 +67,8 @@ export function useCityController({ stageRef, rendererRef, targetIndex, hasPoint
     }
 
     const travel = (index, { immediate = false } = {}) => {
-      motion.retarget(index, performance.now(), { immediate })
+      // Camino más corto desde el último destino pedido (no desde la posición): pulsar rápido «siguiente» no invierte el giro
+      motion.retarget(motion.target + wrapStep(index - motion.target), performance.now(), { immediate })
       needsRender = true
       wake()
     }
@@ -136,5 +138,7 @@ export function useCityController({ stageRef, rendererRef, targetIndex, hasPoint
 
   /** Fuerza un fotograma con el estado actual (p. ej. cuando el renderizador pasa a estar listo). */
   const repaint = useCallback(() => controlsRef.current.repaint(), [])
-  return { repaint }
+  /** Posición actual de la plataforma (para saber qué distrito hay bajo el puntero). */
+  const getProgress = useCallback(() => motionRef.current.sample(performance.now()).value, [])
+  return { repaint, getProgress }
 }

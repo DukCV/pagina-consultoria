@@ -10,6 +10,7 @@ const MSAA_MAX_DPR = 1.75
 const MAX_RENDER_PIXELS = 2_200_000
 // Movimiento ambiental (flotación, órbitas, poses) en reposo: solo en calidad completa y a baja frecuencia
 const IDLE_FRAME_INTERVAL_MS = 42
+const DRIVEN_GRACE_MS = 40
 
 const isCoarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
 
@@ -39,8 +40,9 @@ function computeDpr(settings, width, height) {
  * `scene` describe la escena concreta y debe ser estable entre renders (useMemo):
  *  - `label`: nombre en los avisos de consola · `canvasClass`: clase del canvas que se crea.
  *  - `load({ detail })`: promesa con la escena (`{ asset, ... }`); `detail` es 1 en calidad completa y 0 si no.
- *  - `createRuntime({ stage, scene })`: objeto con `update(frame)` que coloca los nodos y dibuja.
- *  - `stageOptions`: opciones de `createWebGLPbrStage` (`preset`, `poses`).
+ *  - `createRuntime({ stage, scene })`: objeto con `update(frame)` que coloca los nodos y dibuja y, opcional,
+ *    `isAnimating()`: mientras devuelva true, el movimiento ambiental se dibuja en todos los fotogramas.
+ *  - `stageOptions`: opciones de `createWebGLPbrStage` (la escena cargada puede ampliarlas con las suyas).
  *  - `createFallbackRenderer()`: renderizador 2D con `update(value, pointer)`.
  *  - `readFrameExtras(host)` (opcional): parámetros extra para cada fotograma (p. ej. dónde queda el eje).
  *  - `idleFrameIntervalMs` (opcional): intervalo del movimiento ambiental en reposo.
@@ -85,6 +87,7 @@ export function useSceneRenderer({ stageRef, rendererRef, scene, isEnabled, onRe
       visible: true,
       startedAt: 0,
       lastDraw: 0,
+      lastDrivenDraw: 0,
       dpr: 1,
       dprKey: '',
     }
@@ -122,6 +125,7 @@ export function useSceneRenderer({ stageRef, rendererRef, scene, isEnabled, onRe
         last.value = value
         last.pointer = pointer
         draw()
+        view.lastDrivenDraw = view.lastDraw
       },
       resize: () => draw(),
     }
@@ -132,7 +136,9 @@ export function useSceneRenderer({ stageRef, rendererRef, scene, isEnabled, onRe
     const idleLoop = (now) => {
       idleFrameId = 0
       if (cancelled || !canIdle()) return
-      if (now - view.lastDraw >= idleIntervalMs) draw(now)
+      // Mientras el controlador dibuja (viaje, puntero) no se duplica el fotograma
+      const isDriven = now - view.lastDrivenDraw < DRIVEN_GRACE_MS
+      if (!isDriven && (runtime?.isAnimating?.() || now - view.lastDraw >= idleIntervalMs)) draw(now)
       idleFrameId = window.requestAnimationFrame(idleLoop)
     }
     const startIdle = () => {
@@ -211,7 +217,7 @@ export function useSceneRenderer({ stageRef, rendererRef, scene, isEnabled, onRe
 
         try {
           const dpr = computeDpr(GRAPHICS_LEVELS[runtimeRef.current.level], view.width, view.height)
-          stage = createWebGLPbrStage(canvas, loaded.asset, { ...scene.stageOptions, antialias: dpr < MSAA_MAX_DPR })
+          stage = createWebGLPbrStage(canvas, loaded.asset, { ...scene.stageOptions, ...loaded.stageOptions, antialias: dpr < MSAA_MAX_DPR })
           runtime = scene.createRuntime({ stage, scene: loaded })
         } catch (error) {
           fail('init', error)

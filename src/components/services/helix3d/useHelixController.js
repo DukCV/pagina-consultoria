@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { SERVICE_COUNT, displayProgress, progressFromScroll, scrollForStep } from './helixRig.js'
+import { createMotion } from '../../scene3d/travelMotion.js'
+import { SERVICE_COUNT, clamp01, leanFor, progressFromScroll, scrollForStep, stepFromRaw, turnDuration } from './helixRig.js'
 
-// Constante de tiempo del suavizado del progreso (ms): la hélice «alcanza» al scroll sin retraso apreciable
-const PROGRESS_SMOOTHING_MS = 120
+const LEAN_SMOOTHING_MS = 120
 const POINTER_SMOOTHING_MS = 180
 const SETTLED_EPSILON = 0.0006
+// Un destino pedido manda sobre el scroll hasta llegar a él (o hasta este plazo, si el usuario se desvía)
+const REQUEST_TIMEOUT_MS = 1600
+const ARRIVAL_TOLERANCE = 0.05
 
 /**
  * Controlador de la sección. Es el **único** oyente de scroll de la hélice:
  *
- *  1. Convierte la posición de la pista fijada (sticky) en progreso 0…N-1 y lo asienta junto a cada
- *     servicio (`displayProgress`).
- *  2. Suaviza el progreso en un bucle rAF que solo corre mientras hay algo que mover (con la escena
- *     quieta no se renderiza ni un fotograma).
- *  3. En cada fotograma llama a `renderer.update(progress, pointer)` (WebGL o fotogramas 2D) y escribe
- *     `--ov-progress` en la pantalla fijada; React solo se entera cuando cambia el servicio activo.
+ *  1. Convierte la posición de la pista fijada (sticky) en el servicio que toca. Cerca de él la hélice solo
+ *     cede un poco hacia el vecino (`leanFor`); al rebasar el punto medio gira con peso hasta el siguiente
+ *     (`travelMotion`).
+ *  2. Un bucle rAF mueve la hélice y corre solo mientras hay algo que mover.
+ *  3. En cada fotograma llama a `renderer.update(progress, pointer)` (WebGL o fotogramas 2D). React se entera
+ *     del servicio nuevo al empezar el giro: el texto se releva a la vez que la hélice.
  *
  * `mode = 'scroll'`: el progreso sale del scroll. `mode = 'manual'`: sale de `goToStep` (movimiento
  * reducido o ventanas demasiado bajas para fijar la sección).
@@ -30,7 +33,7 @@ export function useHelixController({
   rendererRef,
   onIndexChange,
 }) {
-  const stateRef = useRef({ current: 0, target: 0, pointer: { x: 0, y: 0 }, pointerTarget: { x: 0, y: 0 } })
+  const stateRef = useRef({ motion: null, lean: 0, leanTarget: 0, request: null, pointer: { x: 0, y: 0 }, pointerTarget: { x: 0, y: 0 } })
   const controlsRef = useRef({ goToStep: () => {}, repaint: () => {} })
   const onIndexChangeRef = useRef(onIndexChange)
 
@@ -44,6 +47,8 @@ export function useHelixController({
     if (!track || !pin) return undefined
 
     const state = stateRef.current
+    state.motion ??= createMotion(0, turnDuration)
+    const { motion } = state
     const isScrollMode = mode === 'scroll'
     const steps = SERVICE_COUNT
 
@@ -53,6 +58,7 @@ export function useHelixController({
     let lastTime = 0
     let lastIndex = -1
     let needsRender = true
+    let wasMoving = false // el último fotograma de un viaje también se dibuja
 
     const measure = () => {
       geometry = {
@@ -62,8 +68,7 @@ export function useHelixController({
       }
     }
     const trackTop = () => track.getBoundingClientRect().top + window.scrollY
-    const scrollTarget = () =>
-      displayProgress(progressFromScroll({ scrollY: window.scrollY, trackTop: trackTop(), steps, ...geometry }))
+    const rawProgress = () => progressFromScroll({ scrollY: window.scrollY, trackTop: trackTop(), steps, ...geometry })
 
     const frame = (now) => {
       frameId = 0
@@ -71,12 +76,15 @@ export function useHelixController({
       lastTime = now
       let isMoving = false
 
-      const gap = state.target - state.current
+      const travel = motion.sample(now)
+      if (travel.isMoving) isMoving = true
+
+      const gap = state.leanTarget - state.lean
       if (Math.abs(gap) > SETTLED_EPSILON) {
-        state.current += gap * (1 - Math.exp(-elapsed / PROGRESS_SMOOTHING_MS))
+        state.lean += gap * (1 - Math.exp(-elapsed / LEAN_SMOOTHING_MS))
         isMoving = true
       } else if (gap !== 0) {
-        state.current = state.target
+        state.lean = state.leanTarget
         needsRender = true
       }
 
@@ -92,17 +100,11 @@ export function useHelixController({
         }
       }
 
-      if (isInView && (isMoving || needsRender)) {
-        rendererRef.current?.update(state.current, state.pointer)
-        pin.style.setProperty('--ov-progress', (state.current / (steps - 1)).toFixed(4))
+      if (isInView && (isMoving || wasMoving || needsRender)) {
+        rendererRef.current?.update(clamp01((travel.value + state.lean) / (steps - 1)) * (steps - 1), state.pointer)
         needsRender = false
       }
-
-      const index = Math.min(steps - 1, Math.max(0, Math.round(state.current)))
-      if (index !== lastIndex) {
-        lastIndex = index
-        onIndexChangeRef.current?.(index)
-      }
+      wasMoving = isMoving
       if (isMoving) frameId = window.requestAnimationFrame(frame)
     }
 
@@ -112,14 +114,30 @@ export function useHelixController({
       frameId = window.requestAnimationFrame(frame)
     }
 
-    const setTarget = (value, { immediate = false } = {}) => {
-      state.target = value
-      if (immediate) state.current = value
+    const travelTo = (step, { immediate = false, lean = 0 } = {}) => {
+      if (step !== motion.target || immediate) motion.retarget(step, performance.now(), { immediate })
+      state.leanTarget = lean
+      if (immediate) state.lean = lean
+      if (step !== lastIndex) {
+        lastIndex = step
+        onIndexChangeRef.current?.(step)
+      }
       needsRender = true
       wake()
     }
 
-    const handleScroll = () => setTarget(scrollTarget())
+    const syncWithScroll = ({ immediate = false } = {}) => {
+      const raw = rawProgress()
+      const { request } = state
+      if (request) {
+        const hasArrived = Math.abs(raw - request.step) <= ARRIVAL_TOLERANCE
+        if (!hasArrived && performance.now() < request.until) return
+        state.request = null
+      }
+      const step = immediate ? Math.round(raw) : stepFromRaw(raw, motion.target)
+      travelTo(step, { immediate, lean: leanFor(raw, step) })
+    }
+    const handleScroll = () => syncWithScroll()
 
     const handlePointerMove = (event) => {
       if (event.pointerType !== 'mouse') return
@@ -138,22 +156,31 @@ export function useHelixController({
       measure()
       rendererRef.current?.resize?.()
       needsRender = true
-      if (isScrollMode) setTarget(scrollTarget(), { immediate: true })
+      if (isScrollMode && !state.request) syncWithScroll({ immediate: true })
       else wake()
     }
 
     const goToStep = (index) => {
       const step = Math.min(steps - 1, Math.max(0, index))
       if (!isScrollMode) {
-        setTarget(step, { immediate: prefersReducedMotion })
+        travelTo(step, { immediate: prefersReducedMotion })
         return
       }
+      // Con la pantalla ya fijada el desplazamiento no se ve: se salta y gira solo la hélice, directa al destino
+      const start = trackTop() - geometry.stickyTop
+      const isPinned = window.scrollY >= start - 1 && window.scrollY <= start + geometry.trackHeight - geometry.pinHeight + 1
       const top = scrollForStep({ index: step, trackTop: trackTop(), steps, ...geometry })
-      window.scrollTo({ top, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+      state.request = { step, until: performance.now() + REQUEST_TIMEOUT_MS }
+      travelTo(step)
+      window.scrollTo({ top, behavior: isPinned ? 'instant' : 'smooth' })
     }
 
     measure()
-    controlsRef.current = { goToStep, repaint: () => setTarget(state.target) }
+    const repaint = () => {
+      needsRender = true
+      wake()
+    }
+    controlsRef.current = { goToStep, repaint }
 
     const resizeObserver = new ResizeObserver(handleResize)
     resizeObserver.observe(track)
@@ -178,7 +205,8 @@ export function useHelixController({
     }
 
     // Primer fotograma en la posición actual (también al recargar a mitad de la sección)
-    setTarget(isScrollMode ? scrollTarget() : state.target, { immediate: true })
+    if (isScrollMode) syncWithScroll({ immediate: true })
+    else travelTo(motion.target, { immediate: true })
 
     return () => {
       if (frameId) window.cancelAnimationFrame(frameId)

@@ -71,6 +71,17 @@ export function mat4Perspective(out, fovYRad, aspect, near, far) {
   return out
 }
 
+/** Proyección ortográfica simétrica (cámara de sombras): semiancho = semialto = `half`. */
+export function mat4Ortho(out, half, near, far) {
+  out.fill(0)
+  out[0] = 1 / half
+  out[5] = 1 / half
+  out[10] = -2 / (far - near)
+  out[14] = -(far + near) / (far - near)
+  out[15] = 1
+  return out
+}
+
 export function mat4LookAt(out, eye, center, up) {
   let zx = eye[0] - center[0]
   let zy = eye[1] - center[1]

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { HERO_SLIDER_CONFIG } from '../constants/heroServicesData'
 
+// Constante de tiempo con la que el reloj frena al pausar y arranca al reanudar: sin tirones en la barra
+const CLOCK_EASE_MS = 90
+const RATE_EPSILON = 0.01
+
 /**
  * Gestiona el estado del slider de servicios, transiciones direccionales,
  * reproducción automática pausable y actualización fluida del indicador de progreso
@@ -19,12 +23,15 @@ export function useHeroSlider({
   })
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [isManuallyPaused, setIsManuallyPaused] = useState(false)
-  const [isInteracting, setIsInteracting] = useState(false)
+  // Puntero y foco pausan por separado: salir con el cursor no debe cancelar la pausa de quien navega con teclado
+  const [isPointerInside, setIsPointerInside] = useState(false)
+  const [isKeyboardInside, setIsKeyboardInside] = useState(false)
   const [announcePolite, setAnnouncePolite] = useState(false)
 
   const progressBarRef = useRef(null)
   const transitionTimerRef = useRef(0)
   const accumulatedMsRef = useRef(0)
+  const clockRateRef = useRef(0) // 0 detenido · 1 en marcha
 
   const setProgressScale = useCallback((ratio) => {
     if (progressBarRef.current) {
@@ -89,12 +96,15 @@ export function useHeroSlider({
   }, [])
 
   const isAutoplayActive =
-    isReady && !prefersReducedMotion && !isManuallyPaused && !isInteracting
+    isReady && !prefersReducedMotion && !isManuallyPaused && !isPointerInside && !isKeyboardInside
 
-  // Reloj de reproducción automática con conservación de progreso al pausar por lectura
+  // Reloj de reproducción automática. Barra y cambio de diapositiva salen del mismo tiempo acumulado,
+  // que al pausar se congela donde esté y al reanudar continúa desde ahí
   useEffect(() => {
-    if (!isAutoplayActive) {
-      if (prefersReducedMotion || isManuallyPaused) {
+    const targetRate = isAutoplayActive ? 1 : 0
+    if (targetRate === 0 && (prefersReducedMotion || clockRateRef.current === 0)) {
+      // Sin reproducción la barra solo señala la especialidad activa
+      if (prefersReducedMotion || (isManuallyPaused && accumulatedMsRef.current === 0)) {
         setProgressScale(1)
       }
       return undefined
@@ -115,7 +125,9 @@ export function useHeroSlider({
       } else {
         const delta = Math.min(64, Math.max(0, now - lastTimestamp))
         lastTimestamp = now
-        accumulatedMsRef.current += delta
+        const rate = targetRate + (clockRateRef.current - targetRate) * Math.exp(-delta / CLOCK_EASE_MS)
+        clockRateRef.current = Math.abs(rate - targetRate) < RATE_EPSILON ? targetRate : rate
+        accumulatedMsRef.current += delta * clockRateRef.current
       }
 
       const ratio =
@@ -127,6 +139,7 @@ export function useHeroSlider({
         commitSlideChange(slideState.activeIndex + 1, 1, false)
         return
       }
+      if (targetRate === 0 && clockRateRef.current === 0) return
 
       rafId = window.requestAnimationFrame(tick)
     }
@@ -156,6 +169,7 @@ export function useHeroSlider({
     goNext,
     goPrev,
     toggleManualPause,
-    setIsInteracting,
+    setIsPointerInside,
+    setIsKeyboardInside,
   }
 }

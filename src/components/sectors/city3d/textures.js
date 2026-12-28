@@ -7,14 +7,16 @@ import { CITY, DISTRICT_COUNT, DISTRICT_STEP, createLots, districtAngle, distric
  * torres de oficinas. Sin texto, para no depender de que la fuente haya cargado.
  */
 
-const { emerald, indigo, lightGray } = OVERLAYER_PALETTE
+const { emerald, indigo } = OVERLAYER_PALETTE
+const WARM_WINDOW = '#e8d3a4'
+const MINT_WINDOW = '#8fd6bb'
 const COLORS = {
-  block: '#3a343c',
-  asphalt: '#232027',
-  sidewalk: '#4d474c',
-  plot: '#463f45',
-  plaza: '#5b5459',
-  belt: '#27403a',
+  block: '#3d3c45',
+  asphalt: '#1f2027',
+  sidewalk: '#5f5e67',
+  plot: '#4b4a53',
+  plaza: '#66656d',
+  belt: '#2b4a41',
 }
 
 /** Píxeles por unidad de mundo; la tapa de un cilindro mapea (x, z) a (u, v) = (½ + x/2R, ½ + z/2R). */
@@ -68,7 +70,7 @@ function centerLine(ctx, to, from, end, k) {
   ctx.restore()
 }
 
-const SHADOW = { offset: [-0.3, 0.22], grow: 1.12, blur: 0.5, color: 'rgba(8,6,10,0.7)' } // la luz viene de arriba a la derecha
+const SHADOW = { grow: 1.06, blur: 0.4, color: 'rgba(8,8,12,0.55)' } // oclusión de contacto: la sombra direccional la calcula el motor
 const FAR_AWAY = 10000 // el truco de `shadowOffsetX`: se dibuja la forma fuera del lienzo y solo se ve su sombra
 
 /**
@@ -83,7 +85,7 @@ function paintLotShadows(ctx, to, k, lots) {
   ctx.fillStyle = '#000'
   for (const lot of lots) {
     const [cx, cz] = [lot.center[0], lot.center[2]]
-    const corners = lotCorners(lot).map(([x, z]) => to([cx + (x - cx) * SHADOW.grow + SHADOW.offset[0], cz + (z - cz) * SHADOW.grow + SHADOW.offset[1]]))
+    const corners = lotCorners(lot).map(([x, z]) => to([cx + (x - cx) * SHADOW.grow, cz + (z - cz) * SHADOW.grow]))
     ctx.beginPath()
     corners.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x - FAR_AWAY, y) : ctx.lineTo(x - FAR_AWAY, y)))
     ctx.closePath()
@@ -94,13 +96,12 @@ function paintLotShadows(ctx, to, k, lots) {
 
 /**
  * Plano del suelo: parcelas y aceras sobre la manzana, calles de asfalto con su línea central, avenida
- * circular, plaza con anillos concéntricos, cinturón verde y aro del borde.
+ * circular, plaza con anillos concéntricos y cinturón verde.
  */
 export function groundTexture(size = 2048) {
   const [canvas, ctx] = makeCanvas(size, size)
   const to = mapper(size)
   const k = pixelsPerUnit(size)
-  const half = size / 2
 
   ctx.fillStyle = COLORS.block
   ctx.fillRect(0, 0, size, size)
@@ -190,18 +191,6 @@ export function groundTexture(size = 2048) {
 
   paintLotShadows(ctx, to, k, lots)
 
-  // Aro del borde de la maqueta
-  ctx.lineWidth = 0.12 * k
-  ctx.strokeStyle = 'rgba(65,157,120,0.6)'
-  ctx.beginPath()
-  ctx.arc(half, half, (CITY.radius - 0.2) * k, 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.lineWidth = 0.14 * k
-  ctx.strokeStyle = 'rgba(67,67,113,0.95)'
-  ctx.beginPath()
-  ctx.arc(half, half, (CITY.radius - 0.5) * k, 0, Math.PI * 2)
-  ctx.stroke()
-
   return canvas
 }
 
@@ -211,16 +200,17 @@ export function groundTexture(size = 2048) {
  */
 export function facadeOfficeTexture() {
   const [canvas, ctx] = makeCanvas(128, 256)
-  ctx.fillStyle = '#2d2d52'
+  ctx.fillStyle = '#26264a'
   ctx.fillRect(0, 0, 128, 256)
   const lit = [0.15, 0.4, 0.62, 0.3, 0.8, 0.5, 0.22, 0.7]
   const rows = 8
   const cols = 3
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
-      const isLit = lit[(row * 3 + col * 5) % lit.length] > 0.5
-      ctx.fillStyle = isLit ? lightGray : indigo
-      ctx.globalAlpha = isLit ? 0.62 : 0.85
+      const glow = lit[(row * 3 + col * 5) % lit.length]
+      const isLit = glow > 0.6
+      ctx.fillStyle = isLit ? (glow > 0.75 ? MINT_WINDOW : WARM_WINDOW) : indigo
+      ctx.globalAlpha = isLit ? 0.8 : 0.9
       ctx.fillRect(8 + col * 38, 8 + row * 30.5, 30, 22)
     }
   }

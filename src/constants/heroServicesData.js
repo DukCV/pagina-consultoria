@@ -1,4 +1,4 @@
-import { NAVIGATION_ITEMS, OVERLAYER_PALETTE } from './brandTheme.js'
+import { NAVIGATION_ITEMS } from './brandTheme.js'
 
 /**
  * Contenido minimalista de alto impacto y parámetros centralizados de animación
@@ -18,7 +18,6 @@ export const HERO_SERVICES = [
     indexLabel: '01',
     title: 'Sistemas a la medida',
     sceneKey: 'custom-systems',
-    stageGlow: OVERLAYER_PALETTE.emerald,
   },
   {
     id: 'realidad-inmersiva',
@@ -26,7 +25,6 @@ export const HERO_SERVICES = [
     indexLabel: '02',
     title: 'Realidad virtual y aumentada',
     sceneKey: 'immersive-xr',
-    stageGlow: OVERLAYER_PALETTE.lime,
   },
   {
     id: 'automatizacion-ia',
@@ -34,7 +32,6 @@ export const HERO_SERVICES = [
     indexLabel: '03',
     title: 'Automatizaciones con IA',
     sceneKey: 'ai-automation',
-    stageGlow: OVERLAYER_PALETTE.emerald,
   },
   {
     id: 'infraestructura',
@@ -42,15 +39,14 @@ export const HERO_SERVICES = [
     indexLabel: '04',
     title: 'Infraestructura',
     sceneKey: 'infrastructure',
-    stageGlow: OVERLAYER_PALETTE.indigo,
   },
   {
     id: 'sistemas-web',
     servicesFocusId: 'paginas-web',
     indexLabel: '05',
     title: 'Sistemas y páginas web para negocios',
+    navLabel: 'Sistemas y páginas web', // versión corta para la barra inferior
     sceneKey: 'business-web',
-    stageGlow: OVERLAYER_PALETTE.emerald,
   },
   {
     id: 'mantenimiento-mejoras',
@@ -58,7 +54,6 @@ export const HERO_SERVICES = [
     indexLabel: '06',
     title: 'Mantenimiento y mejoras',
     sceneKey: 'maintenance-upgrades',
-    stageGlow: OVERLAYER_PALETTE.indigo,
   },
 ]
 

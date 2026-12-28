@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NAVIGATION_ITEMS } from './brandTheme.js'
 import { SECTORS_SECTION_ID } from './sectionIds.js'
+import { SERVICES } from './servicesContent.js'
 import { SECTORS_CLOSING, SECTORS_INTRO, SLIDES } from './sectorsContent.js'
 
 const words = (text) => text.trim().split(/\s+/).length
@@ -28,6 +29,16 @@ test('Cada diapositiva apunta a un distrito distinto, en orden', () => {
   )
 })
 
+test('Cada diapositiva enlaza con un servicio existente y distinto', () => {
+  const ids = SLIDES.map((slide) => slide.serviceId)
+  assert.equal(new Set(ids).size, SLIDES.length)
+  for (const id of ids) assert.ok(SERVICES.some((service) => service.id === id), id)
+})
+
+test('La presentación es una sola frase breve', () => {
+  assert.ok(words(SECTORS_INTRO.intro) <= 20)
+})
+
 test('Las descripciones son breves y de extensión equilibrada', () => {
   const counts = SLIDES.map((slide) => words(slide.description))
   for (const [index, count] of counts.entries()) assert.ok(count >= 20 && count <= 40, `${SLIDES[index].id}: ${count} palabras`)
@@ -38,7 +49,6 @@ test('Los textos no prometen resultados ni cifras que el proyecto no respalde', 
   const text = [
     ...SLIDES.flatMap((slide) => [slide.title, slide.description]),
     SECTORS_INTRO.intro,
-    SECTORS_INTRO.note,
     SECTORS_CLOSING.message,
     SECTORS_CLOSING.detail,
   ]

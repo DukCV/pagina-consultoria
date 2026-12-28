@@ -1,9 +1,10 @@
 import { createBox, createPlane, createTorus } from '../../../../engine3d/primitives.js'
-import { composeQuat, glass, groupNode, light, meshNode, quatX, quatY, solid, sprite } from '../../../scene3d/sceneKit.js'
+import { composeQuat, glass, groupNode, line, meshNode, quatX, quatY, solid, sprite } from '../../../scene3d/sceneKit.js'
 
 /**
  * 5 · Realidad virtual y aumentada: el Meta Quest 3 real (se fusiona aparte, ver `model`) dentro de un
- * marco de realidad aumentada, sobre una rejilla de entorno virtual y con un holograma que gira.
+ * marco de realidad aumentada y sobre una rejilla de entorno virtual. El visor y los mandos se inclinan
+ * hasta ±5° hacia el cursor (lo aplica la pose del motor, ver `QUEST3_POINTER`).
  */
 export const XR_MODEL = {
   wrapperName: 'glb-quest3',
@@ -11,11 +12,11 @@ export const XR_MODEL = {
   local: { translation: [0, 0.1, 0.12], rotation: quatY(-0.28), scale: 5.2 },
 }
 
-const FRAME = { width: 1.55, height: 1.0, bar: 0.035, arm: 0.26 }
+const FRAME = { width: 1.55, height: 1.0, bar: 0.018, arm: 0.26 }
 
 function cornerBrackets() {
   // Los ocho tramos comparten material y las dos geometrías (horizontal y vertical)
-  const material = light('xr-bracket', 'emerald', 0.95)
+  const material = solid('xr-bracket', 'emerald', { glow: 0.3 })
   const geometries = {
     h: createBox({ width: FRAME.arm, height: FRAME.bar, depth: 0.02 }),
     v: createBox({ width: FRAME.bar, height: FRAME.arm, depth: 0.02 }),
@@ -41,25 +42,22 @@ export function buildXr({ textures }) {
     model: XR_MODEL,
     children: [
       groupNode('svc4-frame', { translation: [0, 0.1, -0.42], rotation: quatY(0.1) }, [
-        meshNode('svc4-frame-glass', createPlane({ width: FRAME.width, height: FRAME.height }), glass('xr-glass', 'indigo', 0.2)),
+        meshNode('svc4-frame-glass', createPlane({ width: FRAME.width, height: FRAME.height }), glass('xr-glass', 'indigo', 0.16)),
         ...cornerBrackets(),
       ]),
-      meshNode('svc4-grid', createPlane({ width: 2.3, height: 2.3 }), sprite('xr-grid', textures.grid, 'emerald', 0.6, { additive: true }), {
+      meshNode('svc4-grid', createPlane({ width: 2.3, height: 2.3 }), sprite('xr-grid', textures.grid, 'emerald', 0.22, { additive: true }), {
         translation: [0, -0.72, 0.1],
         rotation: composeQuat(quatX(-Math.PI / 2)),
       }),
-      meshNode('svc4-ring', createTorus({ radius: 0.98, tube: 0.012, radialSegments: 8, tubularSegments: 80 }), light('xr-ring', 'emerald', 0.85), {
+      meshNode('svc4-ring', createTorus({ radius: 0.98, tube: 0.005, radialSegments: 6, tubularSegments: 80 }), line('xr-ring', 'emerald', 0.4), {
         translation: [0, -0.72, 0.1],
       }),
-      meshNode('svc4-holo', createBox({ width: 0.2, height: 0.2, depth: 0.2 }), light('xr-holo', 'indigoSoft', 0.55), { translation: [0.72, 0.12, 0.34] }),
-      meshNode('svc4-holo-core', createBox({ width: 0.09, height: 0.09, depth: 0.09 }), solid('xr-holo-core', 'lightGray', { glow: 0.9 }), { translation: [0.72, 0.12, 0.34] }),
-      meshNode('svc4-glow', createPlane({ width: 3, height: 3 }), sprite('xr-glow', textures.glow, 'emerald', 0.4, { additive: true }), {
-        translation: [0, 0.05, -0.6],
-      }),
+      meshNode('svc4-holo', createBox({ width: 0.2, height: 0.2, depth: 0.2 }), glass('xr-holo', 'indigoSoft', 0.4), { translation: [0.72, 0.12, 0.34] }),
+      meshNode('svc4-holo-core', createBox({ width: 0.09, height: 0.09, depth: 0.09 }), solid('xr-holo-core', 'lightGray'), { translation: [0.72, 0.12, 0.34] }),
     ],
-    animate: (time) => ({
-      'svc4-holo': { translation: [0.72, 0.12 + Math.sin(time * 1.2) * 0.04, 0.34], rotation: composeQuat(quatY(time * 0.8), quatX(time * 0.5)) },
-      'svc4-holo-core': { translation: [0.72, 0.12 + Math.sin(time * 1.2) * 0.04, 0.34], rotation: composeQuat(quatY(-time * 0.8), quatX(-time * 0.5)) },
+    animate: ({ time }) => ({
+      'svc4-holo': { translation: [0.72, 0.12 + Math.sin(time * 0.8) * 0.02, 0.34], rotation: composeQuat(quatY(time * 0.3), quatX(0.4)) },
+      'svc4-holo-core': { translation: [0.72, 0.12 + Math.sin(time * 0.8) * 0.02, 0.34], rotation: composeQuat(quatY(time * 0.3), quatX(0.4)) },
     }),
   }
 }

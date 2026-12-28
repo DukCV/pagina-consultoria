@@ -7,7 +7,7 @@ import './sectors.css'
 
 /**
  * Sección «Sectores que atendemos», tras la de Servicios: un slider de cinco diapositivas arriba y una
- * ciudad 3D a pantalla completa que la cámara recorre en órbita al cambiar de diapositiva (todo en una sola
+ * maqueta 3D a pantalla completa que gira para traer al frente el distrito de cada diapositiva (todo en una sola
  * altura de ventana, como Servicios), más el cierre con la llamada a la acción. Hasta que la bienvenida
  * termina solo pinta el contenido; después carga la ciudad.
  */
@@ -21,7 +21,7 @@ export default function SectorsSection({ isReady, prefersReducedMotion }) {
       data-ov-quality={graphics.level}
       data-ov-quality-reason={graphics.reason}
       className="ov-sectors ov-seam"
-      style={{ '--ov-seam-from': '#29262d', '--ov-seam-size': 'clamp(36px, 6vw, 110px)' }}
+      style={{ '--ov-seam-from': 'var(--ov-ink)', '--ov-seam-size': 'clamp(36px, 6vh, 64px)' }}
     >
       <span aria-hidden="true" className="ov-seam-bridge" />
       <SectorsSlider isReady={isReady} prefersReducedMotion={prefersReducedMotion} />

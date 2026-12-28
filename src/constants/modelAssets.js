@@ -32,14 +32,4 @@ export const MODEL_ASSETS = {
       '(min-width: 1280px) 525px, (min-width: 1024px) 485px, (min-width: 640px) 405px, 305px',
     ),
   },
-  aiCharacter: {
-    id: 'aiCharacter',
-    preset: 'ai-character',
-    glbUrl: `${MODELS_BASE_URL}/overlayer-optimized/ai-character-overlayer.glb?v=${MODELS_ASSET_VERSION}`,
-    // Anchos del contenedor en cada breakpoint (ver AiAutomationScene)
-    poster: createPoster(
-      'ai-character-overlayer-studio',
-      '(min-width: 1280px) 495px, (min-width: 1024px) 455px, (min-width: 640px) 385px, 290px',
-    ),
-  },
 }

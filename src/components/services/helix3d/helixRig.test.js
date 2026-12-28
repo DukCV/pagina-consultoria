@@ -4,15 +4,17 @@ import {
   HELIX,
   SERVICE_COUNT,
   cameraFor,
-  displayProgress,
   helixRotation,
+  leanFor,
   progressFromScroll,
   projectToScreen,
   scrollForStep,
   serviceAngle,
   serviceHeight,
   serviceState,
+  stepFromRaw,
   strandPoint,
+  turnDuration,
 } from './helixRig.js'
 
 const near = (a, b, tolerance = 1e-9) => Math.abs(a - b) < tolerance
@@ -65,7 +67,7 @@ test('Los objetos de servicios distintos no se solapan en pantalla en ningún pu
   let worst = Infinity
   let worstAt = ''
   for (let raw = 0; raw <= SERVICE_COUNT - 1 + 1e-9; raw += 0.01) {
-    const progress = displayProgress(raw)
+    const progress = raw
     const camera = cameraFor(progress, { aspect: width / height, axisScreenX: 0.64 })
     const items = Array.from({ length: SERVICE_COUNT }, (_, index) => {
       const state = serviceState(index, progress)
@@ -86,18 +88,20 @@ test('Los objetos de servicios distintos no se solapan en pantalla en ningún pu
   assert.ok(worst >= 0.85, `solape máximo: distancia/suma de radios = ${worst.toFixed(2)} en ${worstAt}`)
 })
 
-test('El progreso mostrado es monótono, respeta los enteros y deja mesetas junto a cada servicio', () => {
-  let previous = -1
-  for (let raw = 0; raw <= SERVICE_COUNT - 1; raw += 0.005) {
-    const shown = displayProgress(raw)
-    assert.ok(shown >= previous - 1e-12)
-    previous = shown
-  }
-  for (let index = 0; index < SERVICE_COUNT; index += 1) {
-    assert.ok(near(displayProgress(index), index))
-    assert.ok(near(displayProgress(index + 0.05), index), 'meseta tras el servicio')
-  }
-  assert.ok(near(displayProgress(1.5), 1.5, 1e-9), 'punto medio sin sesgo')
+test('El servicio cambia al rebasar el punto medio, sin vaivén, y la hélice cede solo un poco antes', () => {
+  assert.equal(stepFromRaw(2.5, 2), 2)
+  assert.equal(stepFromRaw(2.5, 3), 3, 'en el punto medio se conserva el actual, venga de donde venga')
+  assert.equal(stepFromRaw(2.6, 2), 3)
+  assert.equal(stepFromRaw(2.4, 3), 2)
+  assert.equal(stepFromRaw(4.9, 0), 5, 'un salto grande va directo a su destino')
+  for (let index = 0; index < SERVICE_COUNT; index += 1) assert.equal(leanFor(index, index), 0)
+  assert.ok(leanFor(2.4, 2) > 0 && leanFor(2.4, 2) < 0.1)
+  assert.ok(near(leanFor(2.6, 3), -leanFor(2.4, 2)))
+})
+
+test('El giro dura más cuanto más lejos va, con un máximo', () => {
+  assert.ok(turnDuration(1) < turnDuration(3) && turnDuration(-3) === turnDuration(3))
+  assert.equal(turnDuration(5), turnDuration(50))
 })
 
 test('La conversión entre scroll y progreso es consistente en ambos sentidos', () => {

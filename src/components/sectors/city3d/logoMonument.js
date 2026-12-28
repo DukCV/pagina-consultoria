@@ -1,6 +1,5 @@
-import { createPlane } from '../../../engine3d/primitives.js'
 import { createBrush } from '../../scene3d/brush.js'
-import { groupNode, meshNode, solid, sprite } from '../../scene3d/sceneKit.js'
+import { groupNode, solid } from '../../scene3d/sceneKit.js'
 
 /**
  * Monumento del logotipo de Overlayer en la plaza central: el isotipo (dos anillos rómbicos, indigo arriba
@@ -41,7 +40,7 @@ function paintRing(brush, layer, y, z) {
   })
 }
 
-export function buildLogoMonument({ detail = 1, textures }) {
+export function buildLogoMonument({ detail = 1 } = {}) {
   const base = createBrush({ detail })
   base.cylinder('concrete', [0, 0, 0], { radius: 2.15, height: 0.18, segments: 36 })
   base.cylinder('paving', [0, 0.18, 0], { radius: 1.9, height: 0.12, segments: 36 })
@@ -60,19 +59,14 @@ export function buildLogoMonument({ detail = 1, textures }) {
   const materials = {
     concrete: solid('monument-concrete', '#8E8D8C', { metallic: 0.05, roughness: 0.75 }),
     paving: solid('monument-paving', '#6A6368', { metallic: 0.05, roughness: 0.8 }),
-    accent: solid('monument-accent', 'emerald', { metallic: 0.2, roughness: 0.35, glow: 0.7 }),
-    ringEmerald: solid('monument-ring-emerald', 'emerald', { metallic: 0.35, roughness: 0.3, glow: 0.3 }),
-    ringIndigo: solid('monument-ring-indigo', 'indigo', { metallic: 0.35, roughness: 0.3, glow: 0.45 }),
-    lime: solid('monument-lime', 'lime', { metallic: 0.1, roughness: 0.35, glow: 0.45 }),
+    accent: solid('monument-accent', 'emerald', { metallic: 0.2, roughness: 0.4, glow: 0.12 }),
+    ringEmerald: solid('monument-ring-emerald', 'emerald', { metallic: 0.35, roughness: 0.32, glow: 0.08 }),
+    ringIndigo: solid('monument-ring-indigo', 'indigoSoft', { metallic: 0.3, roughness: 0.32, glow: 0.06 }),
+    lime: solid('monument-lime', 'lime', { metallic: 0.1, roughness: 0.38, glow: 0.18 }),
   }
 
   return groupNode('logo', { scale: MONUMENT_SCALE }, [
     ...base.nodes('logo-base', materials),
     groupNode('logo-rings', {}, rings.nodes('logo-ring', materials)),
-    // Resplandor lima sobre el pedestal
-    meshNode('logo-glow', createPlane({ width: 5.2, height: 5.2 }), sprite('monument-glow', textures.glow, 'lime', 0.26, { additive: true }), {
-      translation: [0, 0.34, 0],
-      rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2],
-    }),
   ])
 }

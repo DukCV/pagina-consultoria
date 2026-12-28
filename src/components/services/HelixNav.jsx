@@ -5,14 +5,14 @@ function Chevron({ direction }) {
     <svg
       aria-hidden="true"
       viewBox="0 0 20 20"
-      className={`h-[18px] w-[18px] ${direction === 'up' ? '' : 'rotate-180'}`}
+      className={`h-[18px] w-[18px] ${direction === 'left' ? '' : 'rotate-180'}`}
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M5 12.5l5-5 5 5" />
+      <path d="M12.5 5l-5 5 5 5" />
     </svg>
   )
 }
@@ -20,8 +20,8 @@ function Chevron({ direction }) {
 const KEY_STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
 /**
- * Navegación del recorrido: anterior / siguiente, un indicador por servicio (el activo en lima), un
- * contador y una barra de progreso (`--ov-progress`, que escribe el controlador sin renders).
+ * Navegación del recorrido en un solo eje horizontal: anterior / siguiente, un indicador por servicio (el
+ * activo en lima) y un contador.
  * Los indicadores forman un único punto de tabulación con flechas, Inicio y Fin.
  */
 export default function HelixNav({ services, activeIndex, onSelect, onStep }) {
@@ -49,7 +49,7 @@ export default function HelixNav({ services, activeIndex, onSelect, onStep }) {
           aria-disabled={activeIndex === 0 ? 'true' : undefined}
           aria-label="Servicio anterior"
         >
-          <Chevron direction="up" />
+          <Chevron direction="left" />
         </button>
 
         <ol ref={dotsRef} className="ov-svc-dots" onKeyDown={handleKeyDown}>
@@ -60,7 +60,7 @@ export default function HelixNav({ services, activeIndex, onSelect, onStep }) {
                 <button
                   type="button"
                   data-index={index}
-                  data-label={service.shortTitle}
+                  data-label={`${service.index} · ${service.shortTitle}`}
                   data-active={isActive ? 'true' : undefined}
                   aria-current={isActive ? 'step' : undefined}
                   aria-label={`Servicio ${service.index} de ${services.length}: ${service.title}`}
@@ -82,17 +82,13 @@ export default function HelixNav({ services, activeIndex, onSelect, onStep }) {
           aria-disabled={activeIndex === lastIndex ? 'true' : undefined}
           aria-label="Servicio siguiente"
         >
-          <Chevron direction="down" />
+          <Chevron direction="right" />
         </button>
 
         <p aria-hidden="true" className="ov-svc-counter">
           <strong>{services[activeIndex].index}</strong> / {String(services.length).padStart(2, '0')}
         </p>
       </div>
-
-      <span aria-hidden="true" className="ov-svc-progress">
-        <span className="ov-svc-progress__fill" />
-      </span>
     </nav>
   )
 }

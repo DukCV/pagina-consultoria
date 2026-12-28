@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { FAR, FOV_DEG, MAX_POINTER_YAW_DEG, NEAR, STOPS, cameraAngle, cameraFor } from './cityCamera.js'
 import { projectToScreen } from '../../services/helix3d/helixRig.js'
 import { CITY, DISTRICT_COUNT, DISTRICT_STEP, polar } from './cityRig.js'
-import { SWAP_FRACTION, createMotion, durationFor } from './cityMotion.js'
+import { SWAP_FRACTION, createMotion, durationFor, platformEase } from '../../scene3d/travelMotion.js'
 
 const near = (a, b, tolerance = 1e-6) => Math.abs(a - b) < tolerance
 const dist = (a, b) => Math.hypot(...a.map((value, axis) => value - b[axis]))
@@ -58,19 +58,21 @@ test('El recorrido es continuo: ningún paso pequeño de progreso mueve la cáma
   assert.ok(maxTarget < 0.2, `salto del punto de mira ${maxTarget.toFixed(3)}`)
 })
 
-test('La cámara asciende y se aleja a mitad de cada tramo y vuelve a su encuadre en las paradas', () => {
+test('La cámara apenas asciende a mitad de cada tramo (gira la maqueta, no vuela la cámara) y vuelve a su encuadre en las paradas', () => {
   for (let stop = 0; stop < lastStop; stop += 1) {
     const start = cameraFor(stop)
     const middle = cameraFor(stop + 0.5)
     const baseline = (STOPS[stop].height + STOPS[stop + 1].height) / 2
-    assert.ok(middle.eye[1] > baseline + 1, `tramo ${stop}: sin vuelo`)
+    assert.ok(middle.eye[1] > baseline && middle.eye[1] < baseline + 1, `tramo ${stop}`)
     assert.ok(near(start.eye[1], STOPS[stop].height, 1e-6))
   }
 })
 
-test('El progreso se limita al rango de paradas', () => {
-  assert.deepEqual(cameraFor(-3), cameraFor(0))
-  assert.deepEqual(cameraFor(99), cameraFor(lastStop))
+test('El recorrido es cíclico: una vuelta completa devuelve la misma imagen', () => {
+  for (const [a, b] of [[-1, 4], [5, 0], [6.3, 1.3]]) {
+    assert.ok(dist(cameraFor(a).eye, cameraFor(b).eye) < 1e-9, `${a} y ${b}`)
+    assert.ok(dist(cameraFor(a).target, cameraFor(b).target) < 1e-9, `${a} y ${b}`)
+  }
 })
 
 test('En pantallas estrechas la cámara se aleja y el cursor solo inclina unos grados', () => {
@@ -114,14 +116,15 @@ test('Un viaje parte del origen, llega al destino y nunca retrocede', () => {
   assert.equal(end.isMoving, false)
 })
 
-test('La velocidad es nula al empezar y al llegar, y máxima hacia la mitad', () => {
+test('Arranca sin tirón, gana velocidad enseguida y frena de forma larga hasta pararse', () => {
   const motion = createMotion(0)
   motion.retarget(1, 0)
   const duration = durationFor(1)
   const speed = (t) => Math.abs(motion.sample(t + 1).value - motion.sample(t - 1).value) / 2
   assert.ok(speed(2) < 0.0005)
+  assert.ok(speed(duration * 0.12) > speed(2))
   assert.ok(speed(duration - 2) < 0.0005)
-  assert.ok(speed(duration / 2) > speed(duration * 0.1))
+  assert.ok(speed(duration * 0.12) > speed(duration / 2))
 })
 
 test('Pulsar de nuevo a mitad de viaje continúa sin saltos de posición ni de velocidad', () => {
@@ -153,6 +156,24 @@ test('Un salto largo dura más, con un tope, y el movimiento inmediato no anima'
   assert.deepEqual(motion.sample(1), { value: 3, fraction: 1, isMoving: false })
 })
 
-test('La diapositiva nueva entra cuando la cámara ya casi ha llegado', () => {
-  assert.ok(SWAP_FRACTION > 0.4 && SWAP_FRACTION < 0.75)
+test('Un salto en marcha hacia un destino cercano no lo rebasa', () => {
+  const motion = createMotion(0)
+  motion.retarget(4, 0)
+  let now = 0
+  while (motion.sample(now).value < 1.8) now += 1
+  motion.retarget(2, now)
+  for (let t = now; t < now + 2500; t += 8) assert.ok(motion.sample(t).value <= 2 + 1e-9, `rebasa en t=${t - now}`)
+})
+
+test('La curva es cubic-bezier(0.22, 1, 0.36, 1)', () => {
+  assert.equal(platformEase(0), 0)
+  assert.equal(platformEase(1), 1)
+  // s = 0,5 → x = 0,375·0,22 + 0,375·0,36 + 0,125; y = 0,875
+  assert.ok(near(platformEase(0.3425), 0.875, 1e-6))
+})
+
+test('La diapositiva nueva entra cuando la plataforma ya ha hecho casi todo el giro', () => {
+  const motion = createMotion(0)
+  motion.retarget(1, 0)
+  assert.ok(motion.sample(durationFor(1) * SWAP_FRACTION).value > 0.65)
 })

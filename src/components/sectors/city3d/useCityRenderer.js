@@ -8,7 +8,7 @@ import { createCityRuntime } from './cityRuntime.js'
 const IDLE_FRAME_INTERVAL_MS = 42
 
 /** Posición horizontal del centro de la ciudad (0‥1): la define el CSS con `--ov-sec-axis`. */
-function readAxis(element) {
+export function readAxis(element) {
   const value = Number.parseFloat(window.getComputedStyle(element).getPropertyValue('--ov-sec-axis'))
   return { axisScreenX: Number.isFinite(value) ? value / 100 : 0.5 }
 }
@@ -37,8 +37,8 @@ export function useCityRenderer({ stageRef, rendererRef, layerRefs, isEnabled, o
       label: 'sectores',
       canvasClass: 'ov-city-canvas',
       load: loadCityScene,
-      createRuntime: ({ stage, scene: loaded }) => createCityRuntime({ stage, scene: loaded }),
-      stageOptions: { preset: 'scene' },
+      createRuntime: ({ stage }) => createCityRuntime({ stage }),
+      stageOptions: { preset: 'scene', lighting: 'architectural' },
       createFallbackRenderer: () => createFramesRenderer(layerRefs),
       readFrameExtras: readAxis,
       idleFrameIntervalMs: IDLE_FRAME_INTERVAL_MS,

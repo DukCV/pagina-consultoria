@@ -22,6 +22,8 @@ export const CITY = {
   sidewalkEdge: 5, // fin de la acera interior: aquí empieza la hilera A
   middleStreet: [7.9, 8.9], // calle recta (en el eje del distrito) entre las hileras
   radialRoadWidth: 1,
+  sector: [4.4, 12.72], // losa de cada distrito: del bordillo de la avenida al borde de la maqueta
+  rimRadius: 13.6, // zócalo exterior sobre el que gira el anillo
 }
 
 export const DISTRICTS = [
@@ -66,6 +68,12 @@ export const VEHICLES = [
   { radius: 4.05, direction: -1, speed: 0.024, phase: 0.5 },
   { radius: 4.05, direction: -1, speed: 0.024, phase: 0.83 },
 ]
+
+/** Diferencia de pasos por el camino más corto de la plataforma (−2,5‥2,5): de la parada 0 a la 4 hay −1. */
+export const wrapStep = (delta) => delta - DISTRICT_COUNT * Math.round(delta / DISTRICT_COUNT)
+
+/** Índice de distrito (0‥4) de una posición de la plataforma, que puede haber dado varias vueltas. */
+export const stopIndex = (position) => ((Math.round(position) % DISTRICT_COUNT) + DISTRICT_COUNT) % DISTRICT_COUNT
 
 export const districtAngle = (district) => district * DISTRICT_STEP
 

@@ -1,4 +1,3 @@
-import { OVERLAYER_PALETTE } from '../../constants/brandTheme'
 import { HERO_ACTIONS } from '../../constants/heroServicesData'
 import { SECTORS_CLOSING } from '../../constants/sectorsContent'
 import { followSectionLink } from '../../utils/followSectionLink'
@@ -9,7 +8,7 @@ export default function SectorsClosing() {
   const contactHref = HERO_ACTIONS.contact.href
 
   return (
-    <div className="ov-sec-closing" style={{ '--ov-cta-glow': OVERLAYER_PALETTE.emerald }}>
+    <div className="ov-sec-closing">
       <div className="ov-sec-closing__copy">
         <p className="ov-sec-closing__message">{SECTORS_CLOSING.message}</p>
         <p className="ov-sec-closing__detail">{SECTORS_CLOSING.detail}</p>

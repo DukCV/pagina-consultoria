@@ -8,9 +8,14 @@ import { OVERLAYER_PALETTE } from '../../constants/brandTheme.js'
  */
 
 const { emerald, indigo, lime, lightGray } = OVERLAYER_PALETTE
-const CHARCOAL_DEEP = '#2b2830'
-const CHARCOAL_SLAB = '#35303a'
-const CHARCOAL_LIGHT = '#4a4347'
+// Grafito frío, el mismo de las escenas del hero
+export const PANEL_CARD = '#12151c'
+const CHARCOAL_DEEP = PANEL_CARD
+const CHARCOAL_SLAB = '#1d2029'
+const CHARCOAL_LIGHT = '#2a2e3a'
+
+/** Zona de la gráfica dentro de `dashboardTexture` (px sobre 1024 × 640). */
+export const DASHBOARD_CHART = { width: 1024, height: 640, left: 276, right: 960, top: 304, bottom: 572 }
 
 export function makeCanvas(width, height) {
   const canvas = document.createElement('canvas')
@@ -71,7 +76,15 @@ function chartLine(ctx, x, y, width, height, color, points) {
   ctx.restore()
 }
 
-/** Panel de control de sistemas a la medida: menú lateral, indicadores y gráfica. */
+/** Color plano: tapa del mismo tono que las tarjetas de los paneles. */
+export function solidTexture(color) {
+  const [canvas, ctx] = makeCanvas(8, 8)
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, 8, 8)
+  return canvas
+}
+
+/** Panel de control de sistemas a la medida: menú lateral, indicadores y gráfica. El área de `DASHBOARD_CHART` es la que se destapa al trazarla. */
 export function dashboardTexture() {
   const [canvas, ctx] = makeCanvas(1024, 640)
   panelBackground(ctx, 1024, 640)
@@ -104,7 +117,7 @@ export function dashboardTexture() {
     fillRounded(ctx, x + 24, 152, 140 + i * 14, 30, 15, color, i === 2 ? 0.78 : 1)
   })
   // Gráfica principal
-  fillRounded(ctx, 252, 238, 724, 366, 26, CHARCOAL_DEEP, 0.92)
+  fillRounded(ctx, 252, 238, 724, 366, 26, CHARCOAL_DEEP)
   fillRounded(ctx, 284, 268, 200, 14, 7, lightGray, 0.4)
   chartLine(ctx, 284, 318, 660, 240, emerald, [0.12, 0.22, 0.18, 0.4, 0.34, 0.58, 0.52, 0.78, 0.9])
   chartLine(ctx, 284, 338, 660, 220, indigo, [0.08, 0.14, 0.2, 0.18, 0.3, 0.36, 0.34, 0.5, 0.6])
@@ -115,41 +128,53 @@ export function dashboardTexture() {
   return canvas
 }
 
-/** Panel secundario con barras: se usa como ventana flotante de datos. */
-export function barsTexture() {
+/** Barras del panel de datos (px sobre 640 × 400): las dibuja la textura o, en Sistemas, piezas 3D que suben. */
+export const BARS_CHART = {
+  width: 640,
+  height: 400,
+  left: 44,
+  step: 82,
+  barWidth: 54,
+  base: 360,
+  tall: 250,
+  values: [0.35, 0.58, 0.44, 0.82, 0.66, 0.95, 0.74],
+  accent: 5,
+}
+
+/** Panel secundario con barras: se usa como ventana flotante de datos. `withBars: false` deja solo el marco. */
+export function barsTexture({ withBars = true } = {}) {
   const [canvas, ctx] = makeCanvas(640, 400)
   panelBackground(ctx, 640, 400, 30)
   fillRounded(ctx, 36, 36, 160, 14, 7, lightGray, 0.42)
-  const heights = [0.35, 0.58, 0.44, 0.82, 0.66, 0.95, 0.74]
-  heights.forEach((value, i) => {
-    const barHeight = value * 250
-    fillRounded(ctx, 44 + i * 82, 360 - barHeight, 54, barHeight, 12, i === 5 ? emerald : indigo, i === 5 ? 1 : 0.9)
+  if (!withBars) return canvas
+  const { values, left, step, barWidth, base, tall, accent } = BARS_CHART
+  values.forEach((value, i) => {
+    const barHeight = value * tall
+    fillRounded(ctx, left + i * step, base - barHeight, barWidth, barHeight, 12, i === accent ? emerald : indigo, i === accent ? 1 : 0.9)
   })
   return canvas
 }
 
-/** Frontal de un rack de servidores: bahías con indicadores. */
+/** Frontal de un rack de servidores: bahías sin indicadores (los LED son piezas aparte, ver `RACK_LEDS`). */
+export const RACK_LEDS = { width: 256, height: 512, x: 206, top: 40, step: 54, count: 9 }
+
 export function rackTexture() {
   const [canvas, ctx] = makeCanvas(256, 512)
   const gradient = ctx.createLinearGradient(0, 0, 256, 0)
-  gradient.addColorStop(0, '#2d2831')
-  gradient.addColorStop(1, '#3a343d')
+  gradient.addColorStop(0, '#14171f')
+  gradient.addColorStop(1, '#1e222c')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 256, 512)
   for (let i = 0; i < 9; i += 1) {
     const y = 18 + i * 54
-    fillRounded(ctx, 16, y, 224, 44, 8, '#221f26')
-    ctx.strokeStyle = i % 3 === 0 ? emerald : indigo
-    ctx.globalAlpha = 0.7
+    fillRounded(ctx, 16, y, 224, 44, 8, '#0d0f14')
+    ctx.strokeStyle = lightGray
+    ctx.globalAlpha = 0.16
     ctx.lineWidth = 2
     roundedRect(ctx, 16, y, 224, 44, 8)
     ctx.stroke()
     ctx.globalAlpha = 1
     for (let slot = 0; slot < 4; slot += 1) fillRounded(ctx, 30 + slot * 22, y + 12, 16, 20, 4, lightGray, 0.14)
-    ctx.fillStyle = i % 3 === 1 ? lightGray : emerald
-    ctx.beginPath()
-    ctx.arc(206, y + 22, 6, 0, Math.PI * 2)
-    ctx.fill()
   }
   return canvas
 }
@@ -247,25 +272,14 @@ export function modulesTexture() {
   return canvas
 }
 
-/** Sprite de brillo: núcleo blanco que se desvanece (se tiñe con el color base del material). */
-export function glowTexture() {
-  const [canvas, ctx] = makeCanvas(256, 256)
-  const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128)
-  gradient.addColorStop(0, 'rgba(255,255,255,1)')
-  gradient.addColorStop(0.35, 'rgba(255,255,255,0.38)')
-  gradient.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 256, 256)
-  return canvas
-}
-
-/** Sombra de contacto: mancha oscura que se desvanece hacia los bordes. */
+/** Sombra de foco: núcleo amplio que deja ver un 25 % de lo que hay detrás y se desvanece hacia los bordes. */
 export function shadowTexture() {
   const [canvas, ctx] = makeCanvas(256, 256)
   const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128)
-  gradient.addColorStop(0, 'rgba(12,10,14,0.85)')
-  gradient.addColorStop(0.55, 'rgba(12,10,14,0.4)')
-  gradient.addColorStop(1, 'rgba(12,10,14,0)')
+  gradient.addColorStop(0, 'rgba(14,16,21,0.78)')
+  gradient.addColorStop(0.5, 'rgba(14,16,21,0.72)')
+  gradient.addColorStop(0.76, 'rgba(14,16,21,0.3)')
+  gradient.addColorStop(1, 'rgba(14,16,21,0)')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 256, 256)
   return canvas

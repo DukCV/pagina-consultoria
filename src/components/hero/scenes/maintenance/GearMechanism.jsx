@@ -21,10 +21,10 @@ const SMALL_GEAR = {
 
 // Capas de extrusión (desplazamiento local, color) de la más profunda a la más cercana
 const GEAR_DEPTH_LAYERS = [
-  [4.2, '#211D1F'],
-  [3.2, '#2A2527'],
-  [2.1, '#322C2F'],
-  [1.0, '#3C3639'],
+  [4.2, '#0E1016'],
+  [3.2, '#151821'],
+  [2.1, '#1A1D26'],
+  [1.0, '#2A2E3A'],
 ]
 
 const BOLT_ANGLES = [0, 60, 120, 180, 240, 300]

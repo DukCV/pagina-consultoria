@@ -51,7 +51,7 @@ export default function Model3DShowcase({ model, className = '' }) {
       {/* Sombra ambiental de contacto sin filtros CSS costosos por fotograma sobre el canvas WebGL */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[12%] -z-10 rounded-full bg-[radial-gradient(circle,rgba(18,15,17,0.68)_0%,rgba(18,15,17,0.28)_48%,transparent_74%)]"
+        className="pointer-events-none absolute inset-[12%] -z-10 rounded-full bg-[radial-gradient(circle,rgba(3,4,8,0.68)_0%,rgba(3,4,8,0.28)_48%,transparent_74%)]"
       />
 
       {/* Render 2D: estado de carga y alternativa final. Se oculta una vez el canvas es totalmente opaco. */}

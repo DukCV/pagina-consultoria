@@ -1,20 +1,20 @@
 import { createCylinder, createSphere, createTube, mergeGeometries } from '../../../../engine3d/primitives.js'
 import { HELIX, SERVICE_COUNT, serviceState, strandPoint } from '../helixRig.js'
-import { curve, groupNode, light, matrix, meshNode, segmentItem, solid } from '../../../scene3d/sceneKit.js'
+import { curve, groupNode, matrix, meshNode, segmentItem, solid } from '../../../scene3d/sceneKit.js'
 
 /**
  * Estructura de la doble hélice: dos hilos tubulares, peldaños entre ellos, cuentas en los extremos
- * de cada peldaño y un conector luminoso desde el hilo hasta el objeto de cada servicio. Todo va
+ * de cada peldaño y un conector desde el hilo hasta el objeto de cada servicio. Todo va
  * fusionado en pocas mallas (≈7 draw calls) y cuelga del nodo `helix`, que el renderizador gira.
  */
 
 const MARGIN = 2.6 // altura extra por encima y por debajo de los servicios
 const STRAND_SAMPLE = 0.11
 const RUNG_SPACING = 0.25
-const STRAND_RADIUS = 0.05
-const RUNG_RADIUS = 0.016
-const BEAD_RADIUS = 0.058
-const NODE_RADIUS = 0.115
+const STRAND_RADIUS = 0.042
+const RUNG_RADIUS = 0.012
+const BEAD_RADIUS = 0.05
+const NODE_RADIUS = 0.085
 
 const top = MARGIN
 const bottom = -(SERVICE_COUNT - 1) * HELIX.spacing - MARGIN
@@ -63,12 +63,12 @@ export function buildStructure({ detail = 1 } = {}) {
   }
 
   return groupNode('helix', {}, [
-    meshNode('strand-a', strandGeometry(0, radial), solid('strand-a', 'emerald', { metallic: 0.35, roughness: 0.3, glow: 0.3 })),
-    meshNode('strand-b', strandGeometry(1, radial), solid('strand-b', 'indigoDeep', { metallic: 0.3, roughness: 0.35, glow: 0.7 })),
-    meshNode('rungs', rungs, light('rungs', 'lightGray', 0.5)),
-    meshNode('beads-a', beadFor(0), solid('beads-a', 'emerald', { metallic: 0.2, roughness: 0.3, glow: 0.45 })),
-    meshNode('beads-b', beadFor(1), solid('beads-b', 'indigoDeep', { metallic: 0.2, roughness: 0.3, glow: 1 })),
-    meshNode('service-nodes', mergeGeometries(nodeItems), solid('service-nodes', 'lightGray', { metallic: 0.4, roughness: 0.25, glow: 0.2 })),
-    meshNode('connectors', mergeGeometries(connectorItems), light('connectors', 'emerald', 0.75)),
+    meshNode('strand-a', strandGeometry(0, radial), solid('strand-a', 'emerald', { metallic: 0.35, roughness: 0.42 })),
+    meshNode('strand-b', strandGeometry(1, radial), solid('strand-b', 'indigoSoft', { metallic: 0.35, roughness: 0.42 })),
+    meshNode('rungs', rungs, solid('rungs', 'steel', { metallic: 0.2, roughness: 0.5, glow: 0.03 })),
+    meshNode('beads-a', beadFor(0), solid('beads-a', 'emerald', { metallic: 0.3, roughness: 0.35 })),
+    meshNode('beads-b', beadFor(1), solid('beads-b', 'indigoSoft', { metallic: 0.3, roughness: 0.35 })),
+    meshNode('service-nodes', mergeGeometries(nodeItems), solid('service-nodes', 'lightGray', { metallic: 0.4, roughness: 0.3 })),
+    meshNode('connectors', mergeGeometries(connectorItems), solid('connectors', 'emerald', { metallic: 0.3, roughness: 0.4, glow: 0.12 })),
   ])
 }

@@ -43,7 +43,7 @@ test.describe('sectores: estructura y contenido', () => {
 
     const section = page.locator('#sectores')
     await expect(section.getByText('Tecnología a la medida de tu negocio, sin importar su giro.')).toBeVisible()
-    await expect(section.getByText(/ayudamos a pequeñas y medianas empresas y organizaciones/)).toBeVisible()
+    await expect(section.getByText(/Ayudamos a pequeñas y medianas empresas y organizaciones/)).toBeVisible()
     await expect(slideTitle(page)).toHaveText(SLIDES[0])
     await expect(section.getByText('Cada negocio es distinto. Su tecnología también debería serlo.')).toBeVisible()
     expect(errors).toEqual([])
@@ -151,6 +151,39 @@ test.describe('sectores: slider', () => {
       heights.push(await page.locator('.ov-slide-panel').evaluate((element) => Math.round(element.getBoundingClientRect().height)))
     }
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2)
+  })
+
+  test('la barra de progreso avanza un 20 % por sector', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openSectors(page)
+    for (let index = 0; index < SLIDES.length; index += 1) {
+      await page.locator(`.ov-slider-dot[data-index="${index}"]`).click()
+      await expectSlide(page, index)
+      const share = await page.evaluate(() => {
+        const width = (selector) => document.querySelector(selector).getBoundingClientRect().width
+        return width('.ov-slider-progress__fill') / width('.ov-slider-progress')
+      })
+      expect(share).toBeCloseTo((index + 1) / SLIDES.length, 2)
+    }
+  })
+
+  test('pulsar un grupo de edificios trae su distrito al frente', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Las coordenadas son las de la composición de escritorio')
+    await openSectors(page)
+    await page.locator('.ov-sec-viewport').scrollIntoViewIfNeeded()
+    const box = await page.locator('.ov-city-stage').boundingBox()
+    // Borde derecho de la maqueta: el distrito siguiente
+    await page.mouse.click(box.x + box.width * 0.93, box.y + box.height * 0.5)
+    await expectSlide(page, 1)
+  })
+
+  test('el micro-enlace lleva al servicio relacionado', async ({ page }) => {
+    await openSectors(page)
+    await page.locator('.ov-slider-dot[data-index="1"]').click()
+    await expectSlide(page, 1)
+    await page.getByRole('link', { name: 'Ver cómo lo aplicamos: Diseño y desarrollo web' }).click()
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#servicios')
+    await expect(page.locator('#servicios').getByRole('heading', { name: 'Diseño y desarrollo web' })).toBeInViewport()
   })
 
   test('la región en vivo anuncia la diapositiva con retraso y solo tras interactuar', async ({ page }) => {

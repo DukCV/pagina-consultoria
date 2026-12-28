@@ -3,6 +3,7 @@ import {
   mat4FromTRS,
   mat4LookAt,
   mat4Multiply,
+  mat4Ortho,
   mat4Perspective,
   mat4TransformPoint,
   quatFromEulerXYZ,
@@ -13,6 +14,18 @@ import {
 const MAX_JOINTS = 32
 // Poses por nombre de nodo que `applyPoseAnimations` sabe aplicar (opción `poses` del stage)
 const POSE_KINDS = ['quest3', 'ai-character']
+
+// Iluminaciones disponibles (opción `lighting` del stage)
+const LIGHTING_MODES = ['studio', 'architectural']
+const DEFAULT_LIGHT = { keyDirection: [0.62, 0.7, 0.36], rimDirection: [-0.6, 0.35, -0.72] }
+const SHADOW_TEXTURE_UNIT = 3
+// Respuesta del Quest 3 al cursor (rad). En una escena compuesta el visor y los mandos miran hacia él, ±5°;
+// en el visor del hero se suma al giro del conjunto.
+const QUEST3_FOLLOW = 5 * (Math.PI / 180)
+const QUEST3_POINTER = {
+  scene: { headsetPitch: QUEST3_FOLLOW, headsetYaw: QUEST3_FOLLOW, handPitch: QUEST3_FOLLOW, handYaw: QUEST3_FOLLOW },
+  viewer: { headsetPitch: -0.06, headsetYaw: 0.08, handPitch: 0, handYaw: 0.09 },
+}
 
 const VERTEX_SHADER_SRC = `#version 300 es
 precision highp float;
@@ -92,6 +105,16 @@ uniform sampler2D u_baseColorTex;
 uniform sampler2D u_mrTex;
 uniform sampler2D u_emissiveTex;
 
+// Iluminación de maqueta: una luz principal con sombras, contraluz frío y ambiente bajo
+#ifdef ARCHITECTURAL
+uniform highp sampler2DShadow u_shadowMap;
+uniform mat4 u_shadowViewProj;
+uniform vec2 u_shadowInfo; // x = tamaño de un téxel en UV, y = separación a lo largo de la normal (mundo)
+uniform vec3 u_keyDir;
+uniform vec3 u_rimDir;
+uniform float u_exposure;
+#endif
+
 out vec4 outColor;
 
 const float PI = 3.14159265359;
@@ -162,6 +185,21 @@ vec3 acesToneMap(vec3 x) {
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
+#ifdef ARCHITECTURAL
+/** Fracción de luz principal que llega al punto (filtro 3×3 sobre comparación bilineal: borde suave). */
+float keyVisibility(vec3 N) {
+  vec3 p = (u_shadowViewProj * vec4(v_worldPos + N * u_shadowInfo.y, 1.0)).xyz * 0.5 + 0.5;
+  if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
+  float lit = 0.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      lit += texture(u_shadowMap, vec3(p.xy + vec2(x, y) * u_shadowInfo.x * 1.25, p.z));
+    }
+  }
+  return lit / 9.0;
+}
+#endif
+
 void main() {
   vec4 baseSample = vec4(1.0);
   if (u_hasBaseColorTex) {
@@ -190,8 +228,14 @@ void main() {
   vec3 albedo = baseColor.rgb;
   vec3 F0 = mix(vec3(0.04), albedo, metallic);
 
-  // Iluminación de estudio de 4 fuentes calibrada a la paleta de Overlayer
   vec3 Lo = vec3(0.0);
+#ifdef ARCHITECTURAL
+  Lo += evalDirectLight(u_keyDir, vec3(5.3, 5.1, 4.8) * keyVisibility(N), N, V, albedo, metallic, roughness, F0);
+  Lo += evalDirectLight(u_rimDir, vec3(0.34, 0.46, 0.72), N, V, albedo, metallic, roughness, F0);
+  vec3 skyAmb = vec3(0.23, 0.26, 0.34);
+  vec3 groundAmb = vec3(0.09, 0.09, 0.12);
+#else
+  // Iluminación de estudio de 4 fuentes calibrada a la paleta de Overlayer
   // 1. Luz principal suave de estudio (#DADDD8 / luz diurna cálida)
   Lo += evalDirectLight(vec3(-0.52, 0.68, 0.86), vec3(2.35, 2.34, 2.28), N, V, albedo, metallic, roughness, F0);
   // 2. Luz de recorte / contraluz tecnológica en Verde Esmeralda (#419D78)
@@ -201,10 +245,12 @@ void main() {
   // 4. Luz cenital de definición con matiz lima sutil (#B5F44A / #DADDD8)
   Lo += evalDirectLight(vec3(0.18, 0.96, 0.28), vec3(0.76, 0.88, 0.66), N, V, albedo, metallic, roughness, F0);
 
-  // Irradiancia hemisférica ambiental + reflejo especular analítico de softbox de estudio
-  float hemi = N.y * 0.5 + 0.5;
   vec3 skyAmb = vec3(0.30, 0.32, 0.42);
   vec3 groundAmb = vec3(0.11, 0.09, 0.10);
+#endif
+
+  // Irradiancia hemisférica ambiental + reflejo especular analítico de softbox de estudio
+  float hemi = N.y * 0.5 + 0.5;
   vec3 irradiance = mix(groundAmb, skyAmb, hemi);
 
   vec3 Fenv = fresnelSchlick(NdotV, F0);
@@ -212,11 +258,16 @@ void main() {
   vec3 diffuseAmb = kDenv * albedo * irradiance;
 
   vec3 R = reflect(-V, N);
+#ifdef ARCHITECTURAL
+  // Cielo oscuro con un único softbox en la dirección de la luz: reflejo satinado, sin velo gris
+  vec3 envSpecColor = mix(vec3(0.05, 0.06, 0.09), vec3(0.80, 0.84, 0.88), smoothstep(0.35, 0.95, dot(R, normalize(u_keyDir))));
+#else
   float softboxBand = smoothstep(-0.15, 0.65, R.y) * (0.55 + 0.45 * smoothstep(-0.4, 0.8, R.z));
   float emeraldRimEnv = pow(clamp(1.0 - NdotV, 0.0, 1.0), 3.2) * smoothstep(-0.3, 0.6, R.x);
   vec3 envSpecColor =
     mix(vec3(0.08, 0.08, 0.14), vec3(0.85, 0.88, 0.86), softboxBand) +
     vec3(0.08, 0.38, 0.26) * emeraldRimEnv;
+#endif
   float gloss = (1.0 - roughness) * (1.0 - roughness);
   vec3 specAmb = envSpecColor * Fenv * (0.22 + 0.95 * gloss);
 
@@ -229,6 +280,9 @@ void main() {
   }
 
   vec3 color = (diffuseAmb + specAmb) * ao + Lo + emissive;
+#ifdef ARCHITECTURAL
+  color *= u_exposure;
+#endif
   color = acesToneMap(color);
   color = linearToSrgb(color);
 
@@ -245,6 +299,24 @@ void main() {
   outColor = vec4(color * alpha, alpha);
 }
 `
+
+// Pasada de sombras: solo profundidad vista desde la luz principal
+const SHADOW_VERTEX_SRC = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 a_position;
+uniform mat4 u_viewProj;
+uniform mat4 u_model;
+void main() {
+  gl_Position = u_viewProj * u_model * vec4(a_position, 1.0);
+}
+`
+const SHADOW_FRAGMENT_SRC = `#version 300 es
+precision mediump float;
+void main() {}
+`
+
+/** Añade un `#define` justo detrás de la directiva de versión (que debe seguir siendo la primera línea). */
+const withDefine = (source, name) => source.replace('\n', `\n#define ${name}\n`)
 
 /**
  * Inicia la compilación y el enlazado SIN consultar su estado, para que el navegador pueda
@@ -302,6 +374,12 @@ const UNIFORM_NAMES = {
   fogOn: 'u_fogOn',
   fogColor: 'u_fogColor',
   fogRange: 'u_fogRange',
+  shadowMap: 'u_shadowMap',
+  shadowViewProj: 'u_shadowViewProj',
+  shadowInfo: 'u_shadowInfo',
+  keyDir: 'u_keyDir',
+  rimDir: 'u_rimDir',
+  exposure: 'u_exposure',
 }
 
 /** Centro de la caja delimitadora (min/max del accesor POSITION) para ordenar la pasada translúcida. */
@@ -330,9 +408,17 @@ const BLACK = new Float32Array(3)
  *   exactas con escala no uniforme).
  * - `poses`: presets cuyas poses por nombre de nodo se aplican (por defecto, solo el del `preset`).
  *   Permite animar a la vez un Quest 3 y el personaje en un mismo asset fusionado.
+ * - `lighting`: 'studio' (por defecto, cuatro luces sin sombras) o 'architectural' (luz direccional con
+ *   sombras en tiempo real, contraluz frío y exposición por nodo; las mallas con skin no proyectan sombra).
+ * - `shadow`: solo con 'architectural': `{ mapSize, center: [x,y,z], radius }`, esfera que abarcan las sombras.
  */
 export function createWebGLPbrStage(canvas, asset, options = {}) {
-  const { preset = 'quest3', preserveDrawingBuffer = false, antialias = true, poses } = options
+  const { preset = 'quest3', preserveDrawingBuffer = false, antialias = true, poses, lighting = 'studio', shadow = {} } = options
+  if (!LIGHTING_MODES.includes(lighting)) {
+    throw new Error(`Iluminación desconocida «${lighting}» (disponibles: ${LIGHTING_MODES.join(', ')})`)
+  }
+  const isArchitectural = lighting === 'architectural'
+  const { mapSize: shadowMapSize = 2048, center: shadowCenter = [0, 0, 0], radius: shadowRadius = 10 } = shadow
   const isScene = preset === 'scene'
   const poseKinds = poses ?? (POSE_KINDS.includes(preset) ? [preset] : [])
   const unknownPose = poseKinds.find((kind) => !POSE_KINDS.includes(kind))
@@ -356,30 +442,71 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
   }
 
   const { gltf, binChunk, decodedImages } = asset
-  const pendingProgram = beginProgramCompile(gl, VERTEX_SHADER_SRC, FRAGMENT_SHADER_SRC)
+  const pendingProgram = beginProgramCompile(
+    gl,
+    VERTEX_SHADER_SRC,
+    isArchitectural ? withDefine(FRAGMENT_SHADER_SRC, 'ARCHITECTURAL') : FRAGMENT_SHADER_SRC,
+  )
+  const pendingShadowProgram = isArchitectural ? beginProgramCompile(gl, SHADOW_VERTEX_SRC, SHADOW_FRAGMENT_SRC) : null
   const parallelCompileExt = gl.getExtension('KHR_parallel_shader_compile')
 
   let program = null
   let uniforms = null
+  let shadowPass = null
   let isReady = false
   let lastViewportW = 0
   let lastViewportH = 0
 
+  const isCompiling = (pending) =>
+    Boolean(pending && parallelCompileExt && !gl.getProgramParameter(pending.program, parallelCompileExt.COMPLETION_STATUS_KHR))
+
+  /** Mapa de profundidad de la luz principal, con comparación por hardware. */
+  function createShadowPass() {
+    const shadowProgram = finishProgramCompile(gl, pendingShadowProgram)
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + SHADOW_TEXTURE_UNIT)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadowMapSize, shadowMapSize)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL)
+
+    const framebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0)
+    gl.drawBuffers([gl.NONE])
+    gl.readBuffer(gl.NONE)
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`Mapa de sombras incompleto (0x${status.toString(16)})`)
+
+    return {
+      program: shadowProgram,
+      texture,
+      framebuffer,
+      viewProjLocation: gl.getUniformLocation(shadowProgram, 'u_viewProj'),
+      modelLocation: gl.getUniformLocation(shadowProgram, 'u_model'),
+      projMat: mat4Ortho(mat4Create(), shadowRadius, shadowRadius, shadowRadius * 3),
+      viewMat: mat4Create(),
+      viewProjMat: mat4Create(),
+    }
+  }
+
   /** Devuelve true cuando el programa está enlazado y listo; lanza si el enlazado falló. */
   function pollReady() {
     if (isReady) return true
-    if (
-      parallelCompileExt &&
-      !gl.getProgramParameter(pendingProgram.program, parallelCompileExt.COMPLETION_STATUS_KHR)
-    ) {
-      return false
-    }
+    if (isCompiling(pendingProgram) || isCompiling(pendingShadowProgram)) return false
 
     program = finishProgramCompile(gl, pendingProgram)
     uniforms = {}
     for (const [key, name] of Object.entries(UNIFORM_NAMES)) {
       uniforms[key] = gl.getUniformLocation(program, name)
     }
+
+    if (isArchitectural) shadowPass = createShadowPass()
 
     // Estado global constante: se fija una sola vez en lugar de en cada fotograma
     gl.clearColor(0, 0, 0, 0)
@@ -392,6 +519,11 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
     gl.uniform1i(uniforms.mrTex, 1)
     gl.uniform1i(uniforms.emissiveTex, 2)
     if (isScene) gl.uniform1i(uniforms.exactNormals, 1)
+    if (shadowPass) {
+      gl.uniform1i(uniforms.shadowMap, SHADOW_TEXTURE_UNIT)
+      const texelWorld = (shadowRadius * 2) / shadowMapSize
+      gl.uniform2f(uniforms.shadowInfo, 1 / shadowMapSize, texelWorld * 1.6)
+    }
 
     isReady = true
     return true
@@ -530,6 +662,8 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
     baseS: new Float32Array(n.scale || [1, 1, 1]),
     curT: new Float32Array(n.translation || [0, 0, 0]),
     curR: new Float32Array(n.rotation || [0, 0, 0, 1]),
+    exposure: 1,
+    worldExposure: 1,
     localMat: mat4Create(),
     worldMat: mat4Create(),
   }))
@@ -605,12 +739,13 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
   const upVec = new Float32Array([0, 1, 0])
   let disposed = false
 
-  function updateNodeHierarchy(nodeIdx, parentMat) {
+  function updateNodeHierarchy(nodeIdx, parentMat, parentExposure = 1) {
     const node = baseNodes[nodeIdx]
     mat4FromTRS(node.localMat, node.curT, node.curR, node.baseS)
     mat4Multiply(node.worldMat, parentMat, node.localMat)
+    node.worldExposure = parentExposure * node.exposure
     for (let i = 0; i < node.children.length; i++) {
-      updateNodeHierarchy(node.children[i], node.worldMat)
+      updateNodeHierarchy(node.children[i], node.worldMat, node.worldExposure)
     }
   }
 
@@ -622,17 +757,18 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
     }
 
     if (poseKinds.includes('quest3')) {
+      const follow = isScene ? QUEST3_POINTER.scene : QUEST3_POINTER.viewer
       const hsIdx = nodeIdxByName.get('Quest3_Headset')
       const crIdx = nodeIdxByName.get('Quest3_ControllerRight')
       const clIdx = nodeIdxByName.get('Quest3_ControllerLeft')
 
       if (hsIdx !== undefined) {
         const hs = baseNodes[hsIdx]
-        hs.curT[1] = hs.baseT[1] + Math.sin(timeSec * 1.45) * 0.0065
+        hs.curT[1] = hs.baseT[1] + Math.sin(timeSec * 1.45) * 0.0038
         quatFromEulerXYZ(
           tmpQuat,
-          Math.sin(timeSec * 1.1) * 0.025 - ry * 0.06,
-          rx * 0.08,
+          Math.sin(timeSec * 1.1) * 0.025 + ry * follow.headsetPitch,
+          rx * follow.headsetYaw,
           Math.cos(timeSec * 1.2) * 0.018,
         )
         quatMultiply(hs.curR, hs.baseR, tmpQuat)
@@ -640,17 +776,17 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
 
       if (crIdx !== undefined) {
         const cr = baseNodes[crIdx]
-        cr.curT[1] = cr.baseT[1] + Math.sin(timeSec * 1.65 + 1.4) * 0.0075
+        cr.curT[1] = cr.baseT[1] + Math.sin(timeSec * 1.65 + 1.4) * 0.0042
         cr.curT[0] = cr.baseT[0] + rx * 0.008
-        quatFromEulerXYZ(tmpQuat, Math.cos(timeSec * 1.35) * 0.045, rx * 0.09, 0.03 * Math.sin(timeSec * 1.2))
+        quatFromEulerXYZ(tmpQuat, Math.cos(timeSec * 1.35) * 0.045 + ry * follow.handPitch, rx * follow.handYaw, 0.03 * Math.sin(timeSec * 1.2))
         quatMultiply(cr.curR, cr.baseR, tmpQuat)
       }
 
       if (clIdx !== undefined) {
         const cl = baseNodes[clIdx]
-        cl.curT[1] = cl.baseT[1] + Math.sin(timeSec * 1.65 + 2.9) * 0.0075
+        cl.curT[1] = cl.baseT[1] + Math.sin(timeSec * 1.65 + 2.9) * 0.0042
         cl.curT[0] = cl.baseT[0] + rx * 0.008
-        quatFromEulerXYZ(tmpQuat, Math.sin(timeSec * 1.35) * 0.045, rx * 0.09, -0.03 * Math.cos(timeSec * 1.2))
+        quatFromEulerXYZ(tmpQuat, Math.sin(timeSec * 1.35) * 0.045 + ry * follow.handPitch, rx * follow.handYaw, -0.03 * Math.cos(timeSec * 1.2))
         quatMultiply(cl.curR, cl.baseR, tmpQuat)
       }
     }
@@ -734,6 +870,7 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
 
   function bindNode(item) {
     boundNodeIdx = item.nodeIdx
+    if (isArchitectural) gl.uniform1f(uniforms.exposure, baseNodes[item.nodeIdx].worldExposure)
     gl.uniform1i(uniforms.hasSkin, item.skin ? 1 : 0)
     if (item.skin) {
       // En glTF 2.0, las jointMatrices ya incorporan la transformación mundial del esqueleto
@@ -803,6 +940,38 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
     }
   }
 
+  /** Dibuja la profundidad de las mallas opacas vista desde la luz y deja listo el estado de la pasada principal. */
+  function drawShadowPass({ keyDirection, rimDirection }) {
+    const length = Math.hypot(...keyDirection)
+    const lightEye = shadowCenter.map((value, axis) => value + (keyDirection[axis] / length) * shadowRadius * 2)
+    mat4LookAt(shadowPass.viewMat, lightEye, shadowCenter, upVec)
+    mat4Multiply(shadowPass.viewProjMat, shadowPass.projMat, shadowPass.viewMat)
+
+    gl.useProgram(shadowPass.program)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowPass.framebuffer)
+    gl.viewport(0, 0, shadowMapSize, shadowMapSize)
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    gl.disable(gl.CULL_FACE) // los planos sueltos (toldos, pantallas) también proyectan
+    gl.enable(gl.POLYGON_OFFSET_FILL)
+    gl.polygonOffset(1.5, 2)
+    gl.uniformMatrix4fv(shadowPass.viewProjLocation, false, shadowPass.viewProjMat)
+    for (const { nodeIdx, prim, skin } of opaqueItems) {
+      if (skin) continue
+      gl.uniformMatrix4fv(shadowPass.modelLocation, false, baseNodes[nodeIdx].worldMat)
+      gl.bindVertexArray(prim.vao)
+      gl.drawElements(gl.TRIANGLES, prim.count, prim.indexType, prim.indexOffset)
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL)
+    gl.enable(gl.CULL_FACE)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, lastViewportW, lastViewportH)
+
+    gl.useProgram(program)
+    gl.uniformMatrix4fv(uniforms.shadowViewProj, false, shadowPass.viewProjMat)
+    gl.uniform3fv(uniforms.keyDir, keyDirection)
+    gl.uniform3fv(uniforms.rimDir, rimDirection)
+  }
+
   const farthestFirst = (a, b) => b.distSq - a.distSq
 
   /**
@@ -843,9 +1012,10 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
    * (p. ej. con ResizeObserver) y evitar leer el layout en cada fotograma.
    *
    * `camera` (opcional) sustituye a la del preset: `{ eye: [x,y,z], target: [x,y,z], fovDeg, near?, far?, up? }`.
+   * `light` (opcional, solo 'architectural'): `{ keyDirection, rimDirection }`, direcciones HACIA cada luz.
    * `fog` (opcional): `{ color: [r,g,b] (sRGB 0‥1), near, far }`, niebla lineal por distancia al ojo.
    */
-  function renderFrame({ timeSec = 0, rx = 0, ry = 0, dpr = 1, cssWidth, cssHeight, camera, fog }) {
+  function renderFrame({ timeSec = 0, rx = 0, ry = 0, dpr = 1, cssWidth, cssHeight, camera, fog, light = DEFAULT_LIGHT }) {
     if (disposed || !pollReady()) return
 
     const cssW = cssWidth || canvas.clientWidth || 480
@@ -910,6 +1080,8 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
       }
     }
 
+    if (shadowPass) drawShadowPass(light)
+
     gl.uniformMatrix4fv(uniforms.viewProj, false, viewProjMat)
     gl.uniform3fv(uniforms.camPos, eye)
 
@@ -937,9 +1109,10 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
    * por nombre se aplican sobre este TRS. Devuelve false si el nodo no existe (no lanza: se llama
    * dentro del bucle de animación).
    * @param {string | number} nameOrIndex
-   * @param {{ translation?: number[], rotation?: number[], scale?: number | number[] }} transform
+   * @param {{ translation?: number[], rotation?: number[], scale?: number | number[], exposure?: number }} transform
+   *   `exposure`: ver `setNodeExposure`.
    */
-  function setNodeTransform(nameOrIndex, { translation, rotation, scale } = {}) {
+  function setNodeTransform(nameOrIndex, { translation, rotation, scale, exposure } = {}) {
     const index = typeof nameOrIndex === 'number' ? nameOrIndex : nodeIdxByName.get(nameOrIndex)
     const node = baseNodes[index]
     if (!node) return false
@@ -949,6 +1122,18 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
       if (typeof scale === 'number') node.baseS.fill(scale)
       else node.baseS.set(scale)
     }
+    if (exposure !== undefined) node.exposure = exposure
+    return true
+  }
+
+  /**
+   * Exposición de un nodo y sus descendientes (1 = normal; menos lo atenúa). Solo tiene efecto con la
+   * iluminación 'architectural'. Devuelve false si el nodo no existe.
+   */
+  function setNodeExposure(name, exposure) {
+    const node = baseNodes[nodeIdxByName.get(name)]
+    if (!node) return false
+    node.exposure = exposure
     return true
   }
 
@@ -1012,6 +1197,15 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
       gl.deleteShader(pendingProgram.vs)
       gl.deleteShader(pendingProgram.fs)
     }
+    if (shadowPass) {
+      gl.deleteFramebuffer(shadowPass.framebuffer)
+      gl.deleteTexture(shadowPass.texture)
+      gl.deleteProgram(shadowPass.program)
+    } else if (pendingShadowProgram) {
+      gl.deleteProgram(pendingShadowProgram.program)
+      gl.deleteShader(pendingShadowProgram.vs)
+      gl.deleteShader(pendingShadowProgram.fs)
+    }
     gl.getExtension('WEBGL_lose_context')?.loseContext()
     // Reducir el búfer de dibujo libera su memoria sin esperar al recolector de basura
     canvas.width = 1
@@ -1023,6 +1217,7 @@ export function createWebGLPbrStage(canvas, asset, options = {}) {
     renderFrame,
     setNodeTransform,
     setNodeTransforms,
+    setNodeExposure,
     project,
     dispose,
   }

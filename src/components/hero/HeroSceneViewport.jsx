@@ -9,21 +9,9 @@ import { useScenePreloader } from './useScenePreloader'
 const ACTIVE_SCENE = { isActive: true }
 const EXITING_SCENE = { isActive: false }
 
-/**
- * Marcador ligero para la carga diferida de una escena o si esta no puede cargarse.
- */
+/** Hueco reservado durante la carga diferida de una escena o si esta no puede cargarse: sin formas que distraigan. */
 function SceneFallback() {
-  return (
-    <div
-      aria-hidden="true"
-      className="flex h-full w-full items-center justify-center"
-    >
-      <div className="relative flex h-44 w-44 items-center justify-center">
-        <div className="absolute inset-0 rounded-full bg-[#419D78]/18 blur-2xl" />
-        <div className="h-20 w-20 rotate-45 rounded-2xl border border-[#419D78]/45 bg-[#383236]/75 backdrop-blur-md" />
-      </div>
-    </div>
-  )
+  return <div aria-hidden="true" className="h-full w-full" />
 }
 
 function renderServiceScene(sceneKey) {
@@ -91,6 +79,9 @@ export default function HeroSceneViewport({
 
   return (
     <div
+      data-ov-scene-area=""
+      onPointerEnter={() => onInteractionChange?.(true)}
+      onPointerLeave={() => onInteractionChange?.(false)}
       onTouchStart={(e) => {
         onInteractionChange?.(true)
         touchHandlers?.onTouchStart(e)

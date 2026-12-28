@@ -37,7 +37,7 @@ function App() {
 
   return (
     <GraphicsQualityProvider prefersReducedMotion={prefersReducedMotion} isReady={isHeaderRevealed}>
-      <div className="flex min-h-svh w-full flex-col overflow-x-clip bg-[#DADDD8] text-[#484041]">
+      <div className="flex min-h-svh w-full flex-col overflow-x-clip bg-(--ov-ink) text-[#484041]">
         <MainHeader
           ref={headerLogoRef}
           isLogoVisible={isHeaderLogoVisible}

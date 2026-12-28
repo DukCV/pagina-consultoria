@@ -1,3 +1,14 @@
+// Desfase entre los LED de bahías contiguas: nunca laten a la vez (el ciclo coincide con `ov-anim-led`)
+const LED_CYCLE_S = 2.8
+const LED_STEP_S = 0.86
+
+// Líneas de datos que recorren la base, del borde del suelo técnico hacia los racks
+const FLOOR_ROUTES = [
+  { d: 'M 104 384 L 330 468 L 556 384', color: '#419D78', time: 6, delay: 0 },
+  { d: 'M 556 360 L 330 444 L 104 360', color: '#7478C2', time: 7.2, delay: 1.6 },
+  { d: 'M 200 420 L 330 372 L 460 420', color: '#B5F44A', time: 5.4, delay: 3.1 },
+]
+
 /**
  * Rack empresarial 3D con bisel metálico anodizado, puerta de cristal ahumado,
  * bahías horizontales de servidores e iluminación controlada esmeralda/lima.
@@ -7,6 +18,7 @@ function EnterpriseServerRack({
   y,
   scale = 1,
   isPrimary = false,
+  ledOffset = 0,
 }) {
   const bayOffsets = [-82, -52, -22, 8, 38, 68]
 
@@ -15,7 +27,7 @@ function EnterpriseServerRack({
       {/* Zócalo estructural iluminado sobre la plataforma */}
       <polygon
         points="0,124 72,94 0,68 -72,94"
-        fill="#292425"
+        fill="#151821"
         stroke={isPrimary ? '#419D78' : '#434371'}
         strokeWidth="1.8"
       />
@@ -23,10 +35,16 @@ function EnterpriseServerRack({
       {/* Techo biselado 3D del gabinete */}
       <polygon
         points="0,-138 64,-114 0,-90 -64,-114"
-        fill={isPrimary ? '#484041' : '#3C363C'}
-        stroke="#DADDD8"
-        strokeOpacity={isPrimary ? '0.5' : '0.3'}
-        strokeWidth="1.3"
+        fill={isPrimary ? '#2A2E3A' : '#2A2E3A'}
+      />
+      {/* Arista superior nítida: separa el gabinete del fondo sin resplandor */}
+      <polyline
+        points="-64,-114 0,-138 64,-114"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeOpacity={isPrimary ? '0.34' : '0.2'}
+        strokeWidth="1"
+        vectorEffect="non-scaling-stroke"
       />
       <polygon
         points="0,-131 48,-114 0,-97 -48,-114"
@@ -37,7 +55,7 @@ function EnterpriseServerRack({
       {/* Pared frontal-izquierda (puerta de bahías de servidores y almacenamiento) */}
       <polygon
         points="-64,-114 0,-90 0,116 -64,90"
-        fill="#353035"
+        fill="#20232E"
         stroke="#DADDD8"
         strokeOpacity="0.26"
         strokeWidth="1.2"
@@ -46,7 +64,7 @@ function EnterpriseServerRack({
       {/* Pared lateral-derecha (chasis metálico cepillado en sombra cromática índigo/carbón) */}
       <polygon
         points="64,-114 0,-90 0,116 64,90"
-        fill="#2A252C"
+        fill="#171A23"
         stroke="#434371"
         strokeOpacity="0.7"
         strokeWidth="1.2"
@@ -74,7 +92,7 @@ function EnterpriseServerRack({
           <g key={by} transform={`translate(0, ${by})`}>
             <polygon
               points="-54,-11 -8,6 -8,21 -54,4"
-              fill={isHighlightBay ? '#344146' : '#282325'}
+              fill={isHighlightBay ? '#1E2E30' : '#151821'}
               stroke={isHighlightBay ? '#419D78' : '#434371'}
               strokeOpacity={isHighlightBay ? '0.78' : '0.48'}
               strokeWidth="1"
@@ -96,6 +114,8 @@ function EnterpriseServerRack({
               cy="11"
               r="2.3"
               fill={idx % 2 === 0 ? '#B5F44A' : '#419D78'}
+              className="ov-anim-led"
+              style={{ '--ov-led-delay': `${-((idx * LED_STEP_S + ledOffset) % LED_CYCLE_S)}s` }}
             />
           </g>
         )
@@ -137,24 +157,24 @@ export default function InfrastructureScene() {
       <div className="ov-plane-horizon pointer-events-none absolute inset-0 flex items-center justify-center">
         <svg viewBox="0 0 660 500" className="h-full w-full overflow-visible">
           <defs>
-            <radialGradient id="inf4-glow" cx="50%" cy="46%" r="52%">
-              <stop offset="0%" stopColor="#419D78" stopOpacity="0.28" />
-              <stop offset="50%" stopColor="#434371" stopOpacity="0.42" />
+            <radialGradient id="inf4-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#7478C2" stopOpacity="0.4" />
+              <stop offset="62%" stopColor="#5C6BA8" stopOpacity="0.16" />
               <stop offset="100%" stopColor="#434371" stopOpacity="0" />
             </radialGradient>
             <radialGradient id="inf4-shadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#1B1718" stopOpacity="0.88" />
-              <stop offset="100%" stopColor="#1B1718" stopOpacity="0" />
+              <stop offset="0%" stopColor="#050608" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#050608" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          <ellipse cx="330" cy="235" rx="280" ry="200" fill="url(#inf4-glow)" />
+          <ellipse cx="330" cy="225" rx="262" ry="196" fill="url(#inf4-glow)" />
           <ellipse cx="330" cy="430" rx="255" ry="34" fill="url(#inf4-shadow)" />
 
           {/* Suelo técnico elevado en perspectiva isométrica */}
           <polygon
             points="330,275 590,372 330,468 70,372"
-            fill="#2E292B"
+            fill="#151821"
             fillOpacity="0.88"
             stroke="#434371"
             strokeOpacity="0.7"
@@ -165,37 +185,37 @@ export default function InfrastructureScene() {
             <line x1="460" y1="323" x2="200" y2="420" />
             <polygon points="330,304 516,372 330,440 144,372" fill="none" />
           </g>
+
+          {/* Datos en tránsito por la base: trazo fijo muy tenue e impulso discreto */}
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {FLOOR_ROUTES.map(({ d, color, time, delay }) => (
+              <g key={d} stroke={color}>
+                <path d={d} strokeOpacity="0.22" strokeWidth="1" />
+                <path
+                  d={d}
+                  pathLength="100"
+                  strokeWidth="2"
+                  className="ov-anim-travel"
+                  style={{ '--ov-travel-time': `${time}s`, '--ov-travel-delay': `${delay}s` }}
+                />
+              </g>
+            ))}
+          </g>
         </svg>
       </div>
 
       {/* PLANO POSTERIOR (Z: -34px) — Puentes estructurados de red de alta velocidad */}
       <div className="ov-plane-back pointer-events-none absolute inset-0 flex items-center justify-center">
         <svg viewBox="0 0 660 500" className="h-full w-full overflow-visible">
-          {/* Bandejas superiores e inferiores de interconexión de fibra */}
+          {/* Bandeja superior de fibra entre racks */}
           <g fill="none" strokeLinecap="round">
+            <path d="M 190 128 L 330 82 L 470 128" stroke="#434371" strokeWidth="3" />
             <path
               d="M 190 128 L 330 82 L 470 128"
-              stroke="#434371"
-              strokeWidth="4"
-            />
-            <path
-              d="M 190 128 L 330 82 L 470 128"
+              pathLength="100"
               stroke="#B5F44A"
-              strokeWidth="2"
-              className="ov-anim-flow"
-            />
-
-            <path
-              d="M 135 378 L 330 434 L 525 378"
-              stroke="#419D78"
-              strokeOpacity="0.4"
-              strokeWidth="3"
-            />
-            <path
-              d="M 135 378 L 330 434 L 525 378"
-              stroke="#419D78"
-              strokeWidth="2.4"
-              className="ov-anim-flow-fast"
+              strokeWidth="1.6"
+              className="ov-anim-travel"
             />
           </g>
         </svg>
@@ -205,13 +225,13 @@ export default function InfrastructureScene() {
       <div className="ov-plane-mid pointer-events-none relative flex h-full w-full items-center justify-center">
         <svg
           viewBox="0 0 660 500"
-          className="h-full w-full overflow-visible drop-shadow-[0_30px_42px_rgba(5,6,14,0.88)]"
+          className="h-full w-full overflow-visible drop-shadow-[0_30px_42px_rgba(3,4,8,0.88)]"
         >
           {/* Rack lateral izquierdo */}
-          <EnterpriseServerRack x={202} y={248} scale={0.9} />
+          <EnterpriseServerRack x={202} y={248} scale={0.9} ledOffset={0.5} />
 
           {/* Rack lateral derecho */}
-          <EnterpriseServerRack x={458} y={248} scale={0.9} />
+          <EnterpriseServerRack x={458} y={248} scale={0.9} ledOffset={1.7} />
 
           {/* Rack maestro central en primer término del clúster */}
           <EnterpriseServerRack x={330} y={228} scale={1.06} isPrimary />
@@ -223,19 +243,19 @@ export default function InfrastructureScene() {
         <div className="ov-anim-float-alt absolute bottom-[10%] left-[5%] sm:left-[8%]">
           <svg
             viewBox="0 0 180 140"
-            className="h-28 w-36 overflow-visible drop-shadow-[0_22px_32px_rgba(5,6,14,0.88)] sm:h-32 sm:w-42"
+            className="h-28 w-36 overflow-visible drop-shadow-[0_22px_32px_rgba(3,4,8,0.88)] sm:h-32 sm:w-42"
           >
             {[44, 22, 0].map((dy, idx) => (
               <g key={dy} transform={`translate(90, ${44 + dy})`}>
                 <polygon
                   points="0,-20 68,4 0,28 -68,4"
-                  fill={idx === 2 ? '#434371' : '#383236'}
+                  fill={idx === 2 ? '#434371' : '#1D2029'}
                   stroke={idx === 2 ? '#419D78' : '#DADDD8'}
                   strokeOpacity={idx === 2 ? '0.8' : '0.28'}
                   strokeWidth="1.2"
                 />
-                <polygon points="-68,4 0,28 0,42 -68,18" fill="#322C2F" />
-                <polygon points="68,4 0,28 0,42 68,18" fill="#272225" />
+                <polygon points="-68,4 0,28 0,42 -68,18" fill="#1A1D26" />
+                <polygon points="68,4 0,28 0,42 68,18" fill="#12141B" />
                 <line
                   x1="-46"
                   y1="14"
@@ -254,7 +274,7 @@ export default function InfrastructureScene() {
 
       {/* PRIMER PLANO (Z: +78px) — Nodo de Conmutación de Red y Escudo de Resiliencia 3D */}
       <div className="ov-plane-front pointer-events-none absolute inset-0">
-        <div className="ov-anim-float absolute bottom-[12%] right-[5%] flex items-center gap-3.5 rounded-2xl border border-[#419D78]/45 bg-[#383234]/95 p-3.5 shadow-[0_26px_46px_rgba(18,15,16,0.9)] backdrop-blur-xl sm:right-[8%] sm:p-4">
+        <div className="ov-anim-float absolute bottom-[12%] right-[5%] flex items-center gap-3.5 rounded-2xl border border-white/6 border-t-white/12 bg-[#1D2029]/95 p-3.5 shadow-[0_26px_46px_rgba(3,4,8,0.9)] backdrop-blur-xl sm:right-[8%] sm:p-4">
           {/* Escudo geométrico 3D de seguridad e integridad */}
           <svg viewBox="0 0 48 52" className="h-11 w-10 shrink-0">
             <path
@@ -268,7 +288,7 @@ export default function InfrastructureScene() {
               fill="#419D78"
               fillOpacity="0.28"
             />
-            <polygon points="24,17 31,25 24,33 17,25" fill="#B5F44A" />
+            <circle cx="24" cy="25" r="5" fill="#B5F44A" />
           </svg>
 
           {/* Matriz limpia de puertos ópticos activos (sin texto decorativo) */}
@@ -287,7 +307,7 @@ export default function InfrastructureScene() {
                 />
               ))}
             </div>
-            <div className="h-1.5 w-full rounded-full bg-[#242021]">
+            <div className="h-1.5 w-full rounded-full bg-[#0A0C11]">
               <div className="h-full w-11/12 rounded-full bg-linear-to-r from-[#419D78] to-[#B5F44A]" />
             </div>
           </div>

@@ -19,6 +19,9 @@ export const TONES = {
   charcoal,
   charcoalDeep: '#2B2830',
   charcoalSlab: '#35303A',
+  graphite: '#212632',
+  graphiteSoft: '#2A2F3B',
+  steel: '#737B8C',
   emerald,
   indigo,
   indigoSoft: '#6666AE',
@@ -44,6 +47,11 @@ export function solid(name, tone, { metallic = 0.2, roughness = 0.45, glow = 0 }
 /** Material emisivo translúcido: haces, halos y rejillas que se suman a la imagen. */
 export function light(name, tone, alpha = 0.6) {
   return { name, baseColor: rgba(tone, alpha), metallic: 0, roughness: 1, emissive: rgb(tone), additive: true }
+}
+
+/** Trazo técnico fino (arcos, órbitas): color plano que no depende de la luz ni se quema a blanco. */
+export function line(name, tone, level = 0.4) {
+  return { name, baseColor: [0, 0, 0, 1], metallic: 0, roughness: 1, emissive: rgb(tone).map((channel) => channel ** 2.2 * level) }
 }
 
 /** Cristal translúcido (marcos AR, plataformas): se mezcla con lo que hay detrás. */
@@ -95,6 +103,9 @@ export function composeQuat(...quats) {
   for (const quat of quats) quatMultiply(out, out, quat)
   return out
 }
+
+/** Inclinación de una maqueta hacia el observador que no la ladea cuando su contenedor gira `yaw` sobre Y. */
+export const uprightTilt = (tilt, yaw) => composeQuat(quatY(-yaw), quatX(tilt), quatY(yaw))
 
 export const eulerQuat = (rx, ry, rz) => Array.from(quatFromEulerXYZ([0, 0, 0, 1], rx, ry, rz))
 

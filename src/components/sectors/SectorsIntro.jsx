@@ -3,14 +3,9 @@ import { SECTORS_INTRO } from '../../constants/sectorsContent'
 
 export const SECTORS_TITLE_ID = `${SECTORS_SECTION_ID}-titulo`
 
-/** Los dos párrafos de presentación: en pantallas amplias van junto al título; en las demás, bajo la pantalla. */
+/** Frase de presentación: junto al título o, en móvil, bajo la pantalla (arriba no cabe con la tarjeta). */
 export function SectorsLead() {
-  return (
-    <>
-      <p className="ov-sec-text">{SECTORS_INTRO.intro}</p>
-      <p className="ov-sec-text ov-sec-text--note">{SECTORS_INTRO.note}</p>
-    </>
-  )
+  return <p className="ov-sec-text">{SECTORS_INTRO.intro}</p>
 }
 
 /** Encabezado de la sección: se pinta de inmediato, sin esperar a la escena 3D. */

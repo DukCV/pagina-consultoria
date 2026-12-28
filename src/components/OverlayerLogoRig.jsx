@@ -2,12 +2,14 @@ import { forwardRef, useId } from 'react'
 import {
   BRAND_COLORS,
   LIME_PRISM_PATH,
+  LOGO_LIGHT_TONE,
   RING_COMPOUND_PATH,
   RING_INNER_CW_PATH,
   RING_METRICS,
   RING_OUTER_PATH,
   WORDMARK_GLYPHS,
   WORDMARK_ORIGIN,
+  mixTone,
 } from '../assets/overlayerGeometry'
 
 /**
@@ -31,6 +33,7 @@ const OverlayerLogoRig = forwardRef(function OverlayerLogoRig(
     prismFlash = 0, // 0..1 destello en el instante de colisión
     glyphProgresses = [1, 1, 1, 1, 1, 1, 1, 1, 1],
     sheenProgress = -1, // -1 inactivo, 0..1 barrido especular
+    lightTone = 0, // 0 colores originales (fondo claro) → 1 versión clara (sobre carbón)
     tiltStyle = undefined,
   },
   ref,
@@ -52,6 +55,7 @@ const OverlayerLogoRig = forwardRef(function OverlayerLogoRig(
   const upperTransform = `translate(${upperOffset.x.toFixed(2)}, ${upperOffset.y.toFixed(2)}) scale(${ringScale.toFixed(4)})`
   const lowerTransform = `translate(${lowerOffset.x.toFixed(2)}, ${lowerOffset.y.toFixed(2)}) scale(${ringScale.toFixed(4)})`
 
+  const wordmarkFill = mixTone(BRAND_COLORS.espresso, LOGO_LIGHT_TONE.wordmark, lightTone)
   const dashOffset = Math.max(0, 1 - traceProgress) * 1000
   const showSheen = sheenProgress >= 0 && sheenProgress <= 1
   // Coordenada global del barrido de luz (X: 110 -> 960 en el lienzo 1024×572)
@@ -215,7 +219,7 @@ const OverlayerLogoRig = forwardRef(function OverlayerLogoRig(
             <path
               d={RING_COMPOUND_PATH}
               fillRule="evenodd"
-              fill={isBlueprint ? `url(#${indigoGradId})` : BRAND_COLORS.indigo}
+              fill={isBlueprint ? `url(#${indigoGradId})` : mixTone(BRAND_COLORS.indigo, LOGO_LIGHT_TONE.indigo, lightTone)}
               opacity={fillOpacity}
             />
           )}
@@ -323,7 +327,7 @@ const OverlayerLogoRig = forwardRef(function OverlayerLogoRig(
                 transform={`translate(${xSlide.toFixed(2)}, ${ySlide.toFixed(2)})`}
                 opacity={Math.min(1, p * 1.35)}
               >
-                <path d={glyph.d} fill={BRAND_COLORS.espresso} fillRule="evenodd" />
+                <path d={glyph.d} fill={wordmarkFill} fillRule="evenodd" />
                 {showSheen && (
                   <path d={glyph.d} fill={`url(#${wmSheenGradId})`} fillRule="evenodd" />
                 )}

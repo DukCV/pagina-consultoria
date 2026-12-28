@@ -1,4 +1,4 @@
-import { DISTRICT_COUNT } from './city3d/cityRig.js'
+import { stopIndex, wrapStep } from './city3d/cityRig.js'
 
 /**
  * Fotogramas pre-renderizados de la ciudad para el nivel 2D: la misma escena 3D vista desde cada una de
@@ -22,7 +22,7 @@ export const frameSrcSet = (variant, step) =>
 
 /** Pasos cuyas imágenes conviene tener montadas: el activo y sus vecinos inmediatos. */
 export function framesToMount(activeIndex) {
-  return [activeIndex - 1, activeIndex, activeIndex + 1].filter((step) => step >= 0 && step < DISTRICT_COUNT)
+  return [activeIndex - 1, activeIndex, activeIndex + 1].map(stopIndex)
 }
 
 /**
@@ -30,8 +30,18 @@ export function framesToMount(activeIndex) {
  * paso vecino mientras se desliza lateralmente, imitando el giro de la cámara alrededor de la ciudad.
  */
 export function frameLayerStyle(step, value) {
-  const delta = value - step
+  const delta = wrapStep(value - step)
   const weight = Math.max(0, 1 - Math.abs(delta))
   const opacity = weight * weight * (3 - 2 * weight)
   return { opacity, translateXPercent: -delta * 7, scale: 1 + 0.05 * Math.min(1, Math.abs(delta)) }
+}
+
+/**
+ * Punto del escenario (px) → punto del fotograma (0‥1): las imágenes se recortan con `object-fit: cover`,
+ * así que la parte visible depende de la proporción del escenario.
+ */
+export function stageToFrame(x, y, width, height, aspect) {
+  const drawnWidth = Math.max(width, height * aspect)
+  const drawnHeight = drawnWidth / aspect
+  return { u: (x + (drawnWidth - width) / 2) / drawnWidth, v: (y + (drawnHeight - height) / 2) / drawnHeight }
 }

@@ -1,50 +1,116 @@
-import { MODEL_ASSETS } from '../../../constants/modelAssets'
-import Model3DShowcase from '../Model3DShowcase'
+import IsoCube from './maintenance/IsoCube'
+import { createSlab, slabSurfaceTransform } from './maintenance/isoGeometry'
+import { SCENE_COLORS as C } from './maintenance/sceneColors'
 
-function DataInputModule({ x, y, accent = '#419D78' }) {
+// Retícula isométrica del flujo: las casillas (i, j) avanzan por los dos ejes del suelo desde el núcleo
+const CENTER = { x: 340, y: 318 }
+const CELL = 62
+const toScreen = ([i, j]) => [CENTER.x + (i - j) * CELL, CENTER.y + ((i + j) * CELL) / 2]
+const toPath = (cells) => `M ${cells.map((cell) => toScreen(cell).join(' ')).join(' L ')}`
+
+const NODE_HALF = 44
+const NODE_THICKNESS = 11
+
+// Desfases (s) dentro del ciclo de 4,8 s: entran los datos → decide el núcleo → salen las acciones
+const INPUT_DELAY = 0
+const CORE_DELAY = 1.5
+const OUTPUT_DELAY = 1.9
+const ARRIVAL = 1.4
+
+// Iconos en el plano 100×100 de la cara superior del nodo
+const ICONS = {
+  mail: 'M 25 33 H 75 V 69 H 25 Z M 25 35 L 50 55 L 75 35',
+  document: 'M 33 24 H 57 L 69 36 V 76 H 33 Z M 43 50 H 59 M 43 62 H 59',
+  clock: 'M 50 26 A 24 24 0 1 1 49.9 26 M 50 36 V 50 L 60 57',
+  check: 'M 28 52 L 44 68 L 74 32',
+  database: 'M 28 34 A 22 9 0 1 1 72 34 A 22 9 0 1 1 28 34 V 66 A 22 9 0 0 0 72 66 V 34 M 28 50 A 22 9 0 0 0 72 50',
+  send: 'M 32 68 L 68 32 M 42 32 H 68 V 58',
+}
+
+const NODES = [
+  { icon: 'mail', cell: [-3, 0], delay: INPUT_DELAY, accent: C.emerald },
+  { icon: 'document', cell: [-2, 2], delay: INPUT_DELAY + 0.25, accent: C.emerald },
+  { icon: 'clock', cell: [0, 3], delay: INPUT_DELAY + 0.5, accent: C.emerald },
+  { icon: 'database', cell: [0, -3], delay: OUTPUT_DELAY + ARRIVAL, accent: C.lime },
+  { icon: 'check', cell: [2, -2], delay: OUTPUT_DELAY + ARRIVAL + 0.25, accent: C.lime },
+  { icon: 'send', cell: [3, 0], delay: OUTPUT_DELAY + ARRIVAL + 0.5, accent: C.lime },
+]
+
+const ROUTES = [
+  { d: toPath([[-3, 0], [0, 0]]), delay: INPUT_DELAY + 0.2, color: C.emerald },
+  { d: toPath([[-2, 2], [0, 2], [0, 0]]), delay: INPUT_DELAY + 0.45, color: C.emerald },
+  { d: toPath([[0, 3], [0, 0]]), delay: INPUT_DELAY + 0.7, color: C.emerald },
+  { d: toPath([[0, 0], [0, -3]]), delay: OUTPUT_DELAY, color: C.lime },
+  { d: toPath([[0, 0], [0, -2], [2, -2]]), delay: OUTPUT_DELAY + 0.25, color: C.lime },
+  { d: toPath([[0, 0], [3, 0]]), delay: OUTPUT_DELAY + 0.5, color: C.lime },
+]
+
+// Bifurcaciones donde una ruta se une a otra
+const JUNCTIONS = [toScreen([0, 2]), toScreen([0, -2])]
+
+const GRID_STEPS = [-3, -2, -1, 0, 1, 2, 3]
+
+function WorkflowNode({ icon, cell, delay, accent }) {
+  const [cx, cy] = toScreen(cell)
+  const slab = createSlab({ cx, cy: cy - NODE_THICKNESS, half: NODE_HALF, thickness: NODE_THICKNESS })
+
   return (
-    <g transform={`translate(${x}, ${y})`}>
-      <ellipse cx="0" cy="36" rx="40" ry="11" fill="#1D191A" fillOpacity="0.68" />
+    <g strokeLinejoin="round">
+      <polygon points={slab.leftFace} fill={C.charcoalRight} />
+      <polygon points={slab.rightFace} fill={C.charcoalDeep} />
+      <polygon points={slab.top} fill={C.charcoal} stroke="#FFFFFF" strokeOpacity="0.16" strokeWidth="1" />
       <polygon
-        points="0,-6 40,12 0,30 -40,12"
-        fill="#434371"
-        stroke="#DADDD8"
-        strokeOpacity="0.22"
-        strokeWidth="1"
-      />
-      <polygon points="-40,12 0,30 0,43 -40,25" fill="#35303A" />
-      <polygon points="40,12 0,30 0,43 40,25" fill="#2A2528" />
-
-      <polygon
-        points="0,-26 34,-10 0,6 -34,-10"
-        fill="#484041"
+        points={slab.top}
+        fill={accent}
+        fillOpacity="0.2"
         stroke={accent}
-        strokeOpacity="0.78"
-        strokeWidth="1.3"
+        strokeWidth="1.6"
+        className="ov-anim-node"
+        style={{ '--ov-travel-delay': `${delay}s` }}
       />
-      <polygon points="-34,-10 0,6 0,20 -34,4" fill="#3A3437" />
-      <polygon points="34,-10 0,6 0,20 34,4" fill="#2E292B" />
-
-      <line
-        x1="-20"
-        y1="2"
-        x2="-5"
-        y2="9"
-        stroke={accent}
-        strokeWidth="2.4"
+      <path
+        d={ICONS[icon]}
+        // El giro endereza el icono: su vertical coincide con la de la pantalla
+        transform={`${slabSurfaceTransform(slab)} rotate(-45 50 50)`}
+        fill="none"
+        stroke={C.lightGray}
+        strokeWidth="5"
         strokeLinecap="round"
       />
-      <circle cx="0" cy="-10" r="4" fill="#B5F44A" />
-      <circle cx="14" cy="4" r="2.6" fill={accent} />
+    </g>
+  )
+}
+
+/** Núcleo: dos bloques de la marca que encajan sobre una lámina lima, como los anillos del logotipo. */
+function DecisionCore() {
+  const { x, y } = CENTER
+  return (
+    <g>
+      <IsoCube x={x} y={y} half={92} height={12} tone="legacy" />
+      {/* La base acusa la llegada de los datos antes de repartir las acciones */}
+      <polygon
+        points={createSlab({ cx: x, cy: y - 12, half: 92, thickness: 0 }).top}
+        fill="none"
+        stroke={C.lime}
+        strokeWidth="1.8"
+        className="ov-anim-node"
+        style={{ '--ov-travel-delay': `${CORE_DELAY}s` }}
+      />
+      <IsoCube x={x} y={y - 12} half={66} height={42} tone="stable" />
+      <IsoCube x={x} y={y - 54} half={48} height={12} tone="incoming" />
+      <g className="ov-anim-float">
+        <IsoCube x={x} y={y - 68} half={66} height={42} tone="upgraded" />
+        <IsoCube x={x} y={y - 110} half={28} height={6} tone="incoming" />
+      </g>
     </g>
   )
 }
 
 /**
  * Diapositiva 03 — Automatizaciones con IA.
- * Protagonizada por el personaje 3D existente rediseñado con materiales y texturas PBR
- * exclusivos de Overlayer (#DADDD8 cerámico, #484041 chasis carbón, #419D78 anillos esmeralda,
- * #434371 visor óptico índigo y sensores luminosos #B5F44A lima), coordinando flujos autónomos.
+ * Flujo de trabajo sobre una retícula isométrica: tres entradas (correo, documento, programación)
+ * convergen en un núcleo de decisión que reparte tres acciones (registro, validación, envío).
+ * El núcleo y los cubos sueltos usan los mismos volúmenes que las escenas 01 y 06.
  */
 export default function AiAutomationScene() {
   return (
@@ -52,201 +118,75 @@ export default function AiAutomationScene() {
       aria-hidden="true"
       className="ov-preserve-3d relative flex h-full w-full items-center justify-center select-none"
     >
-      {/* PLANO HORIZONTE (Z: -85px) — Atmósfera de estudio y plataforma de coordinación */}
+      {/* PLANO HORIZONTE (Z: -85px) — Luz localizada y retícula del suelo */}
       <div className="ov-plane-horizon pointer-events-none absolute inset-0 flex items-center justify-center">
         <svg viewBox="0 0 680 540" className="h-full w-full overflow-visible">
           <defs>
-            <radialGradient id="ai3-stage-light" cx="50%" cy="46%" r="50%">
-              <stop offset="0%" stopColor="#419D78" stopOpacity="0.34" />
-              <stop offset="50%" stopColor="#434371" stopOpacity="0.4" />
-              <stop offset="100%" stopColor="#484041" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="ai3-floor-shadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#1B1718" stopOpacity="0.88" />
-              <stop offset="100%" stopColor="#1B1718" stopOpacity="0" />
+            <radialGradient id="ai3-light" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#7478C2" stopOpacity="0.22" />
+              <stop offset="50%" stopColor="#434371" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#434371" stopOpacity="0" />
             </radialGradient>
           </defs>
-
-          <ellipse cx="332" cy="248" rx="285" ry="215" fill="url(#ai3-stage-light)" />
-          <ellipse cx="332" cy="468" rx="215" ry="30" fill="url(#ai3-floor-shadow)" />
-
-          {/* Pedestal arquitectónico bajo los pies del personaje IA */}
-          <polygon
-            points="332,418 476,458 332,498 188,458"
-            fill="#342E30"
-            fillOpacity="0.82"
-            stroke="#419D78"
-            strokeOpacity="0.42"
-            strokeWidth="1.4"
-          />
-          <polygon
-            points="332,430 432,458 332,486 232,458"
-            fill="#434371"
-            fillOpacity="0.32"
-            stroke="#B5F44A"
-            strokeOpacity="0.28"
-            strokeWidth="1"
-          />
+          <ellipse cx="340" cy="250" rx="250" ry="200" fill="url(#ai3-light)" />
         </svg>
       </div>
 
-      {/* PLANO POSTERIOR (Z: -34px) — Red de flujos inteligentes de entrada y despacho */}
+      {/* PLANO POSTERIOR (Z: -34px) — Cubo de marca al fondo */}
       <div className="ov-plane-back pointer-events-none absolute inset-0 flex items-center justify-center">
         <svg viewBox="0 0 680 540" className="h-full w-full overflow-visible">
-          <defs>
-            <linearGradient id="ai3-stream-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#434371" stopOpacity="0.55" />
-              <stop offset="50%" stopColor="#419D78" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#B5F44A" stopOpacity="0.95" />
-            </linearGradient>
-          </defs>
-
-          {/* Conductos estructurales conectados al núcleo del coordinador IA */}
-          <g fill="none" stroke="#DADDD8" strokeOpacity="0.16" strokeWidth="2.8" strokeLinecap="round">
-            <path d="M 104 168 C 175 168, 212 225, 274 248" />
-            <path d="M 92 292 C 168 292, 206 274, 274 268" />
-            <path d="M 118 398 C 188 398, 224 318, 278 292" />
-
-            <path d="M 392 242 C 452 226, 476 144, 548 138" />
-            <path d="M 398 268 C 458 268, 492 268, 562 268" />
-            <path d="M 392 294 C 452 312, 480 390, 548 396" />
-          </g>
-
-          {/* Impulsos luminosos continuos */}
-          <g fill="none" stroke="url(#ai3-stream-grad)" strokeWidth="3" strokeLinecap="round">
-            <path d="M 104 168 C 175 168, 212 225, 274 248" className="ov-anim-flow-fast" />
-            <path d="M 92 292 C 168 292, 206 274, 274 268" className="ov-anim-flow" />
-            <path d="M 118 398 C 188 398, 224 318, 278 292" className="ov-anim-flow-fast" />
-
-            <path d="M 392 242 C 452 226, 476 144, 548 138" className="ov-anim-flow-fast" />
-            <path d="M 398 268 C 458 268, 492 268, 562 268" className="ov-anim-flow" />
-            <path d="M 392 294 C 452 312, 480 390, 548 396" className="ov-anim-flow-fast" />
-          </g>
-
-          {/* Módulos 3D de fuentes de información a la izquierda */}
           <g className="ov-anim-float-alt">
-            <DataInputModule x={84} y={158} accent="#419D78" />
-            <DataInputModule x={72} y={282} accent="#B5F44A" />
-            <DataInputModule x={98} y={388} accent="#419D78" />
+            <IsoCube x={530} y={128} half={26} height={26} tone="stable" />
           </g>
         </svg>
       </div>
 
-      {/* PLANO PRINCIPAL (Z: +28px) — PERSONAJE 3D DE IA REDISEÑADO CON IDENTIDAD OVERLAYER */}
+      {/* PLANO PRINCIPAL (Z: +28px) — Rutas, nodos y núcleo, de atrás hacia delante */}
       <div className="ov-plane-mid pointer-events-none relative flex h-full w-full items-center justify-center">
-        <Model3DShowcase
-          model={MODEL_ASSETS.aiCharacter}
-          className="h-[290px] w-[290px] sm:h-[385px] sm:w-[385px] lg:h-[455px] lg:w-[455px] xl:h-[495px] xl:w-[495px]"
-        />
+        <svg viewBox="0 0 680 540" className="h-full w-full overflow-visible">
+          <g stroke="#FFFFFF" strokeOpacity="0.055" strokeWidth="1" fill="none">
+            {GRID_STEPS.map((step) => (
+              <path key={step} d={`${toPath([[step, -3], [step, 3]])} ${toPath([[-3, step], [3, step]])}`} />
+            ))}
+          </g>
+
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {ROUTES.map(({ d }) => (
+              <path key={d} d={d} stroke="#7478C2" strokeOpacity="0.5" strokeWidth="1.6" />
+            ))}
+            {ROUTES.map(({ d, delay, color }) => (
+              <path
+                key={`pulse-${d}`}
+                d={d}
+                pathLength="100"
+                stroke={color}
+                strokeWidth="2.6"
+                className="ov-anim-travel"
+                style={{ '--ov-travel-delay': `${delay}s` }}
+              />
+            ))}
+          </g>
+          {JUNCTIONS.map(([x, y]) => (
+            <ellipse key={x} cx={x} cy={y} rx="7" ry="3.5" fill={C.lightGray} />
+          ))}
+
+          {NODES.filter(({ cell: [i, j] }) => i + j < 0).map((node) => (
+            <WorkflowNode key={node.icon} {...node} />
+          ))}
+          <DecisionCore />
+          {NODES.filter(({ cell: [i, j] }) => i + j >= 0).map((node) => (
+            <WorkflowNode key={node.icon} {...node} />
+          ))}
+        </svg>
       </div>
 
-      {/* PLANO MEDIO-FRONTAL (Z: +54px) — Cápsulas autónomas sincronizadas */}
-      <div className="ov-plane-front-mid pointer-events-none absolute inset-0">
-        <div className="ov-ai-cycle-1 absolute right-[3%] top-[12%] flex items-center gap-2.5 rounded-2xl border border-[#419D78]/48 bg-[#383234]/92 p-2.5 shadow-[0_20px_38px_rgba(20,17,18,0.82)] backdrop-blur-xl sm:right-[5%] sm:p-3">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#419D78]/20">
-            <svg viewBox="0 0 44 44" className="h-9 w-9">
-              <circle cx="22" cy="22" r="17" fill="none" stroke="#434371" strokeWidth="3.5" />
-              <circle
-                cx="22"
-                cy="22"
-                r="17"
-                fill="none"
-                stroke="#B5F44A"
-                strokeWidth="3.5"
-                strokeDasharray="88 108"
-                strokeLinecap="round"
-                transform="rotate(-90 22 22)"
-              />
-              <path
-                d="M 15.5 22.5 L 20 27 L 29 17.5"
-                fill="none"
-                stroke="#B5F44A"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <div className="space-y-1.5 pr-1.5">
-            <div className="h-2 w-14 rounded-full bg-[#DADDD8]/90" />
-            <div className="h-1.5 w-10 rounded-full bg-[#419D78]" />
-          </div>
-        </div>
-
-        <div className="ov-ai-cycle-3 absolute bottom-[12%] right-[3%] flex items-center gap-2.5 rounded-2xl border border-[#DADDD8]/22 bg-[#383234]/92 p-2.5 shadow-[0_20px_38px_rgba(20,17,18,0.82)] backdrop-blur-xl sm:right-[5%] sm:p-3">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#434371]/45">
-            <svg viewBox="0 0 44 44" className="h-9 w-9">
-              <circle cx="22" cy="22" r="17" fill="none" stroke="#434371" strokeWidth="3.5" />
-              <circle
-                cx="22"
-                cy="22"
-                r="17"
-                fill="none"
-                stroke="#419D78"
-                strokeWidth="3.5"
-                strokeDasharray="96 108"
-                strokeLinecap="round"
-                transform="rotate(-90 22 22)"
-              />
-              <path
-                d="M 15.5 22.5 L 20 27 L 29 17.5"
-                fill="none"
-                stroke="#DADDD8"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <div className="space-y-1.5 pr-1.5">
-            <div className="h-2 w-12 rounded-full bg-[#DADDD8]/85" />
-            <div className="h-1.5 w-9 rounded-full bg-[#B5F44A]" />
-          </div>
-        </div>
-      </div>
-
-      {/* PRIMER PLANO (Z: +78px) — Nodo Principal de Ejecución Autónoma */}
-      <div className="ov-plane-front pointer-events-none absolute inset-0 flex items-center justify-end pr-[1.5%] sm:pr-[3%]">
-        <div className="ov-ai-cycle-2 flex items-center gap-3 rounded-2xl border border-[#B5F44A]/55 bg-linear-to-br from-[#434371]/92 to-[#352F31]/95 p-3 shadow-[0_24px_44px_rgba(18,15,16,0.88)] backdrop-blur-xl sm:p-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#B5F44A]/18">
-            <svg viewBox="0 0 48 48" className="h-10 w-10">
-              <circle
-                cx="24"
-                cy="24"
-                r="19"
-                fill="none"
-                stroke="#419D78"
-                strokeOpacity="0.38"
-                strokeWidth="3.5"
-              />
-              <circle
-                cx="24"
-                cy="24"
-                r="19"
-                fill="none"
-                stroke="#B5F44A"
-                strokeWidth="3.8"
-                strokeDasharray="120 120"
-                strokeLinecap="round"
-              />
-              <path
-                d="M 16.5 24.5 L 21.5 29.5 L 32 18.5"
-                fill="none"
-                stroke="#B5F44A"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <div className="space-y-1.5 pr-1.5">
-            <div className="h-2 w-16 rounded-full bg-[#DADDD8]" />
-            <div className="flex items-center gap-1.5">
-              <span className="h-2 w-10 rounded-full bg-[#419D78]" />
-              <span className="h-2 w-3.5 rounded-full bg-[#B5F44A]" />
-            </div>
-          </div>
-        </div>
+      {/* PRIMER PLANO (Z: +78px) — Cubo de marca en suspensión */}
+      <div className="ov-plane-front pointer-events-none absolute inset-0 flex items-center justify-center">
+        <svg viewBox="0 0 680 540" className="h-full w-full overflow-visible">
+          <g className="ov-anim-float">
+            <IsoCube x={160} y={126} half={22} height={22} tone="upgraded" />
+          </g>
+        </svg>
       </div>
     </div>
   )

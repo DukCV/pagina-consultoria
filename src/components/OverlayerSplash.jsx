@@ -447,6 +447,7 @@ export default function OverlayerSplash({
                   prismFlash={frame.prismFlash}
                   glyphProgresses={frame.glyphProgresses}
                   sheenProgress={frame.sheenProgress}
+                  lightTone={1 - backdropOpacity}
                   tiltStyle={tiltStyle}
                 />
               </div>

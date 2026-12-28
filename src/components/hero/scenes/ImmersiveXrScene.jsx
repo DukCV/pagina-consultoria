@@ -17,19 +17,19 @@ export default function ImmersiveXrScene() {
       <div className="ov-plane-horizon pointer-events-none absolute inset-0 flex items-center justify-center">
         <svg viewBox="0 0 680 540" className="h-full w-full overflow-visible">
           <defs>
-            <radialGradient id="xr-vr-portal" cx="44%" cy="46%" r="50%">
-              <stop offset="0%" stopColor="#419D78" stopOpacity="0.34" />
-              <stop offset="48%" stopColor="#434371" stopOpacity="0.46" />
-              <stop offset="100%" stopColor="#484041" stopOpacity="0" />
+            <radialGradient id="xr-vr-portal" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#7478C2" stopOpacity="0.2" />
+              <stop offset="48%" stopColor="#434371" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#434371" stopOpacity="0" />
             </radialGradient>
             <linearGradient id="xr-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#B5F44A" stopOpacity="0.58" />
+              <stop offset="0%" stopColor="#B5F44A" stopOpacity="0.4" />
               <stop offset="52%" stopColor="#419D78" stopOpacity="0.62" />
               <stop offset="100%" stopColor="#434371" stopOpacity="0.18" />
             </linearGradient>
             <radialGradient id="xr-floor-shadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#1D191A" stopOpacity="0.82" />
-              <stop offset="100%" stopColor="#1D191A" stopOpacity="0" />
+              <stop offset="0%" stopColor="#050608" stopOpacity="0.82" />
+              <stop offset="100%" stopColor="#050608" stopOpacity="0" />
             </radialGradient>
           </defs>
 
@@ -86,14 +86,14 @@ export default function ImmersiveXrScene() {
 
       {/* PLANO MEDIO-FRONTAL (Z: +54px) — DISPOSITIVO MÓVIL DE REALIDAD AUMENTADA */}
       <div className="ov-plane-front-mid pointer-events-none absolute inset-0 flex items-end justify-end pr-[2%] pb-[5%] sm:pr-[4%] sm:pb-[6%]">
-        <div className="ov-anim-float-alt relative h-[206px] w-[114px] -rotate-6 rounded-[24px] border-2 border-[#DADDD8]/36 bg-linear-to-b from-[#484041] via-[#35303A] to-[#272328] p-2.5 shadow-[-20px_26px_44px_rgba(20,17,18,0.85),inset_0_1px_1px_rgba(218,221,216,0.4)] sm:h-[238px] sm:w-[132px] sm:p-3">
+        <div className="ov-anim-float-alt relative h-[206px] w-[114px] -rotate-6 rounded-[24px] border border-white/8 border-t-white/12 bg-linear-to-b from-[#2A2E3A] via-[#222636] to-[#12141B] p-2.5 shadow-[-20px_26px_44px_rgba(3,4,8,0.85)] sm:h-[238px] sm:w-[132px] sm:p-3">
           <div className="ov-specular-glare absolute inset-0 rounded-[22px]" />
 
-          <div className="relative mx-auto mb-2 flex h-2 w-10 items-center justify-end rounded-full bg-[#221E1F] px-1.5">
+          <div className="relative mx-auto mb-2 flex h-2 w-10 items-center justify-end rounded-full bg-[#0A0C11] px-1.5">
             <span className="h-1 w-1 rounded-full bg-[#419D78]" />
           </div>
 
-          <div className="relative flex h-[168px] w-full flex-col justify-between overflow-hidden rounded-[16px] border border-[#419D78]/45 bg-linear-to-b from-[#434371]/85 via-[#2E383C] to-[#282427] p-2.5 sm:h-[194px]">
+          <div className="relative flex h-[168px] w-full flex-col justify-between overflow-hidden rounded-[16px] border border-[#419D78]/45 bg-linear-to-b from-[#434371]/85 via-[#1B2A30] to-[#151821] p-2.5 sm:h-[194px]">
             <div className="flex justify-between">
               <span className="h-2.5 w-2.5 border-l-2 border-t-2 border-[#B5F44A]" />
               <span className="h-2.5 w-2.5 border-r-2 border-t-2 border-[#B5F44A]" />
@@ -141,7 +141,7 @@ export default function ImmersiveXrScene() {
         <div className="ov-anim-float relative">
           <svg
             viewBox="0 0 160 160"
-            className="h-32 w-32 overflow-visible drop-shadow-[0_18px_26px_rgba(20,17,18,0.78)] sm:h-38 sm:w-38"
+            className="h-32 w-32 overflow-visible drop-shadow-[0_18px_26px_rgba(3,4,8,0.78)] sm:h-38 sm:w-38"
           >
             <ellipse
               cx="80"

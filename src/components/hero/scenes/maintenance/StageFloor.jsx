@@ -12,9 +12,9 @@ export default function StageFloor() {
     <svg viewBox="0 0 660 500" className="h-full w-full overflow-visible">
       <defs>
         <radialGradient id={GLOW_ID} cx="50%" cy="46%" r="52%">
-          <stop offset="0%" stopColor={C.emerald} stopOpacity="0.3" />
-          <stop offset="52%" stopColor={C.indigo} stopOpacity="0.4" />
-          <stop offset="100%" stopColor={C.indigo} stopOpacity="0" />
+          <stop offset="0%" stopColor="#7478C2" stopOpacity="0.2" />
+          <stop offset="52%" stopColor={C.emerald} stopOpacity="0.08" />
+          <stop offset="100%" stopColor={C.emerald} stopOpacity="0" />
         </radialGradient>
         <radialGradient id={SHADOW_ID} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor={C.charcoalShadow} stopOpacity="0.88" />
@@ -28,7 +28,7 @@ export default function StageFloor() {
       {/* Suelo técnico en perspectiva isométrica */}
       <polygon
         points="330,269 556,382 330,495 104,382"
-        fill="#2E292B"
+        fill="#151821"
         fillOpacity="0.88"
         stroke={C.indigo}
         strokeOpacity="0.7"

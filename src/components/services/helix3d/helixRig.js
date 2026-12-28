@@ -34,7 +34,6 @@ export function smoothstep(edge0, edge1, value) {
   return t * t * (3 - 2 * t)
 }
 
-const smootherstep = (t) => t * t * t * (t * (t * 6 - 15) + 10)
 const lerp = (from, to, t) => from + (to - from) * t
 
 // ---- Estructura de la hélice ---------------------------------------------------------------------------
@@ -96,7 +95,7 @@ export function serviceState(index, progress, helix = HELIX) {
     yawWorld,
     presence,
     scale: lerp(helix.minScale, helix.maxScale, activeness) * presence,
-    haloScale: smoothstep(0.35, 1, activeness),
+    focusScale: smoothstep(0.35, 1, activeness),
   }
 }
 
@@ -151,16 +150,23 @@ export function projectToScreen(camera, point, width, height) {
 
 // ---- Progreso y scroll -----------------------------------------------------------------------------------
 
-/**
- * Progreso mostrado a partir del bruto: cerca de cada servicio la hélice «se asienta» (meseta) y
- * el cambio ocurre en la parte central del tramo, de modo que el reposo casi siempre deja un
- * servicio protagonista claro sin forzar ni capturar el scroll.
- */
-export function displayProgress(raw, plateau = 0.1) {
-  const whole = Math.floor(raw)
-  const fraction = raw - whole
-  return whole + smootherstep(clamp01((fraction - plateau) / (1 - 2 * plateau)))
+// Margen (en pasos) que hay que rebasar más allá del punto medio para cambiar de servicio: evita el vaivén
+const STEP_HYSTERESIS = 0.06
+const LEAN = 0.16
+
+/** Servicio que corresponde al progreso bruto, conservando `current` mientras no se rebase el punto medio. */
+export function stepFromRaw(raw, current) {
+  return Math.abs(raw - current) <= 0.5 + STEP_HYSTERESIS ? current : Math.round(raw)
 }
+
+/** Cuánto cede la hélice hacia el vecino antes de cambiar: responde al scroll sin perder al protagonista. */
+export const leanFor = (raw, step) => Math.max(-0.5, Math.min(0.5, raw - step)) * LEAN
+
+// Un cuarto de vuelta con peso: arranque decidido y frenada larga (la curva está en `travelMotion.js`)
+export const TURN_MS = 1100
+const EXTRA_TURN_MS = 220
+const MAX_TURN_MS = 1800
+export const turnDuration = (steps) => Math.min(MAX_TURN_MS, TURN_MS + EXTRA_TURN_MS * (Math.max(1, Math.abs(steps)) - 1))
 
 /** Progreso bruto (0…steps-1) a partir de la posición de scroll y la geometría de la pista fijada. */
 export function progressFromScroll({ scrollY, trackTop, trackHeight, pinHeight, stickyTop, steps = SERVICE_COUNT }) {

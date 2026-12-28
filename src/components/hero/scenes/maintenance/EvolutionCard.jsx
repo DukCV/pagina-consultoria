@@ -17,7 +17,7 @@ export default function EvolutionCard() {
   const [peakX, peakY] = nodes[nodes.length - 1]
 
   return (
-    <div className="ov-anim-float-alt absolute bottom-[3%] left-[5%] flex items-end gap-3 rounded-2xl border border-[#419D78]/45 bg-[#383234]/94 p-2.5 shadow-[0_24px_44px_rgba(18,15,16,0.86)] backdrop-blur-xl sm:bottom-[10%] sm:left-[6%] sm:p-3.5">
+    <div className="ov-anim-float-alt absolute bottom-[3%] left-[5%] flex items-end gap-3 rounded-2xl border border-[#419D78]/45 bg-[#1D2029]/94 p-2.5 shadow-[0_24px_44px_rgba(3,4,8,0.86)] backdrop-blur-xl sm:bottom-[10%] sm:left-[6%] sm:p-3.5">
       <svg viewBox="0 0 84 62" className="h-9 w-12 shrink-0 overflow-visible sm:h-14 sm:w-20">
         {STEPS.map(({ x, height, color }) => (
           <rect

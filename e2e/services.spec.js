@@ -15,7 +15,8 @@ const HERO_SLIDE_TO_SERVICE = [0, 4, 5, 1, 2, 3]
 
 async function openServices(page, options) {
   const errors = await openSite(page, options)
-  await page.locator('.ov-svc-stage').waitFor({ state: 'attached', timeout: 30_000 })
+  // La tarjeta solo existe con la sección real; la escena también está en el marcador de carga
+  await page.locator('.ov-svc-card').waitFor({ state: 'attached', timeout: 30_000 })
   return errors
 }
 
@@ -139,6 +140,41 @@ test.describe('servicios: navegación', () => {
     await expect(page.locator('.ov-svc-pin [role="status"]')).toContainText(`Servicio 06 de 6: ${SERVICES[5].title}`, { timeout: 8000 })
   })
 
+  test('los servicios secundarios de la hélice muestran su nombre al señalarlos y pasan al frente al pulsarlos', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'En vertical se navega con los controles y el deslizamiento')
+    await openServices(page)
+    await scrollToProgress(page, 2, 1600)
+
+    // Solo los dos vecinos son zonas activas; el protagonista no
+    await expect(page.locator('.ov-svc-node:visible')).toHaveCount(2)
+    const neighbour = page.locator('.ov-svc-node[data-index="3"]')
+    const label = neighbour.locator('.ov-svc-label')
+    await expect(label).toHaveText('04 · Mantenimiento de sistemas')
+    await expect(label).toHaveCSS('opacity', '0')
+    await neighbour.hover()
+    await expect(label).toHaveCSS('opacity', '1')
+
+    await neighbour.click()
+    await expectActive(page, 3)
+    await expect(page.getByRole('heading', { level: 3, name: SERVICES[3].title })).toBeVisible()
+  })
+
+  test('un salto largo releva el texto una sola vez, sin pasar por los servicios intermedios', async ({ page }) => {
+    await openServices(page)
+    await scrollToProgress(page, 0)
+    await page.evaluate(() => {
+      window.__steps = []
+      new MutationObserver(() => {
+        const index = document.querySelector('.ov-svc-dotbtn[aria-current="step"]')?.dataset.index
+        if (index && window.__steps.at(-1) !== index) window.__steps.push(index)
+      }).observe(document.querySelector('.ov-svc-dots'), { subtree: true, attributes: true })
+    })
+    await page.locator('.ov-svc-dotbtn[data-index="5"]').click()
+    await expectActive(page, 5)
+    await page.waitForTimeout(2000)
+    expect(await page.evaluate(() => window.__steps)).toEqual(['5'])
+  })
+
   test('el botón «Saber más» del hero lleva la hélice al servicio correspondiente', async ({ page }) => {
     await openServices(page)
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
@@ -247,7 +283,7 @@ test.describe('servicios: escena 3D real', () => {
     await scrollToProgress(page, 4, 2500)
     const second = await stage.screenshot()
     expect(Buffer.compare(first, second)).not.toBe(0)
-    expect(await page.locator('.ov-svc-label:visible').count()).toBeGreaterThanOrEqual(1)
+    expect(await page.locator('.ov-svc-node:visible').count()).toBeGreaterThanOrEqual(1)
 
     // Al alejarse se libera la GPU (canvas fuera) y los fotogramas 2D toman el relevo; al volver se recrea
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))

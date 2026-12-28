@@ -2,15 +2,16 @@ import { OVERLAYER_PALETTE } from '../../../../constants/brandTheme'
 
 /**
  * Colores de la escena «Mantenimiento y mejoras»: paleta oficial de Overlayer
- * más los tonos derivados de carbón y de cada acento que ya usan las demás escenas del hero.
+ * más los tonos de grafito y los derivados de cada acento que ya usan las demás escenas del hero.
  */
 export const SCENE_COLORS = {
   ...OVERLAYER_PALETTE,
+  charcoal: '#2A2E3A', // grafito: sobre el lienzo de carbón profundo el gris cálido se vería apagado
 
-  // Sombras y volúmenes derivados del carbón cálido
-  charcoalDeep: '#292425',
-  charcoalSlab: '#322C2F',
-  charcoalShadow: '#1B1718',
+  // Sombras y volúmenes de grafito
+  charcoalDeep: '#151821',
+  charcoalSlab: '#1A1D26',
+  charcoalShadow: '#050608',
 
   // Caras en sombra de los cubos (cara izquierda / cara derecha)
   indigoLeft: '#393654',
@@ -19,8 +20,8 @@ export const SCENE_COLORS = {
   emeraldRight: '#296D53',
   limeLeft: '#8DC03A',
   limeRight: '#6C962C',
-  charcoalLeft: '#3C3639',
-  charcoalRight: '#2D282A',
+  charcoalLeft: '#2A2E3A',
+  charcoalRight: '#1A1D26',
 }
 
 /** Estados de un módulo de software dentro de la plataforma. */

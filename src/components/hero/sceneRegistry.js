@@ -22,7 +22,7 @@ function lazyScene(importer, models = []) {
 export const SCENE_REGISTRY = {
   'custom-systems': { Component: CustomSystemsScene, load: null, models: [] },
   'immersive-xr': lazyScene(() => import('./scenes/ImmersiveXrScene'), [MODEL_ASSETS.quest3]),
-  'ai-automation': lazyScene(() => import('./scenes/AiAutomationScene'), [MODEL_ASSETS.aiCharacter]),
+  'ai-automation': lazyScene(() => import('./scenes/AiAutomationScene')),
   infrastructure: lazyScene(() => import('./scenes/InfrastructureScene')),
   'business-web': lazyScene(() => import('./scenes/BusinessWebScene')),
   'maintenance-upgrades': lazyScene(() => import('./scenes/MaintenanceScene')),

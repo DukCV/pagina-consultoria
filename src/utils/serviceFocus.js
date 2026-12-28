@@ -17,6 +17,17 @@ export function requestServiceFocus(serviceId) {
   return !window.dispatchEvent(event)
 }
 
+/**
+ * Clic en un enlace que lleva a un servicio concreto. Si la sección ya está montada, ella misma hace el
+ * desplazamiento y se evita el salto de ancla; con teclas modificadoras se respeta el navegador.
+ */
+export function followServiceLink(event, href, serviceId) {
+  const isPlainClick = event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+  if (!isPlainClick || !serviceId || !requestServiceFocus(serviceId)) return
+  event.preventDefault()
+  window.history.replaceState(null, '', href)
+}
+
 /** Devuelve (y olvida) la solicitud pendiente, si la hay. */
 export function takePendingServiceFocus() {
   const serviceId = pendingServiceId

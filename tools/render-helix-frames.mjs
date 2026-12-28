@@ -44,6 +44,7 @@ for (const width of WIDTHS) {
     async ({ width, height, steps, timeSec, quality }) => {
       const { loadHelixScene } = await import('/src/components/services/helix3d/buildHelixScene.js')
       const { createSceneRuntime } = await import('/src/components/services/helix3d/sceneRuntime.js')
+      const { HELIX_STAGE_OPTIONS } = await import('/src/components/services/helix3d/helixLight.js')
       const { createWebGLPbrStage } = await import('/src/engine3d/webglPbrStage.js')
 
       const scene = await loadHelixScene({ detail: 1 })
@@ -51,8 +52,7 @@ for (const width of WIDTHS) {
       canvas.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px`
       document.body.appendChild(canvas)
       const stage = createWebGLPbrStage(canvas, scene.asset, {
-        preset: 'scene',
-        poses: ['quest3', 'ai-character'],
+        ...HELIX_STAGE_OPTIONS,
         preserveDrawingBuffer: true,
       })
       while (!stage.pollReady()) await new Promise((resolve) => requestAnimationFrame(resolve))

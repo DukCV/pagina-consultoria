@@ -1,7 +1,7 @@
 /** Tarjeta flotante de actualización completada con su progresión de versiones. */
 export default function UpdateStatusCard() {
   return (
-    <div className="ov-anim-float absolute bottom-[3%] right-[5%] flex items-center gap-3 rounded-2xl border border-[#B5F44A]/50 bg-linear-to-br from-[#434371]/92 to-[#352F31]/95 p-2.5 shadow-[0_24px_44px_rgba(18,15,16,0.88)] backdrop-blur-xl sm:bottom-[12%] sm:right-[6%] sm:p-3.5">
+    <div className="ov-anim-float absolute bottom-[3%] right-[5%] flex items-center gap-3 rounded-2xl border border-[#B5F44A]/50 bg-linear-to-br from-[#434371]/92 to-[#171A22]/95 p-2.5 shadow-[0_24px_44px_rgba(3,4,8,0.88)] backdrop-blur-xl sm:bottom-[12%] sm:right-[6%] sm:p-3.5">
       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#B5F44A]/16 sm:h-12 sm:w-12">
         <svg viewBox="0 0 48 48" className="h-8 w-8 sm:h-11 sm:w-11">
           <circle cx="24" cy="24" r="19" fill="none" stroke="#434371" strokeWidth="4" />
